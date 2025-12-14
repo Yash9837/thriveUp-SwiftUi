@@ -261,11 +261,11 @@ struct EventRegistrationFormView: View {
                 let registration = RegistrationModel(
                     id: UUID().uuidString,
                     eventId: event.id,
-                    userId: userId,
-                    userName: fullName,
-                    userEmail: email,
+                    uid: userId,
+                    name: fullName,
+                    personalEmailID: email,
+                    timestamp: Date(),
                     status: "pending", // Starts as pending, organizer can confirm
-                    registeredAt: Date(),
                     ticketNumber: ticketId,
                     notes: notes.isEmpty ? nil : notes
                 )

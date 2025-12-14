@@ -66,12 +66,25 @@ class EventRepository: ObservableObject {
     }
     
     func fetchEventsByOrganizer(userId: String) async throws -> [EventModel] {
+        print("🔍 Fetching events for organizer: \(userId)")
+        
+        // Query using userId field to match with user's uid
         let snapshot = try await db.collection("events")
             .whereField("userId", isEqualTo: userId)
-            .order(by: "timestamp", descending: true)
             .getDocuments()
         
-        return snapshot.documents.compactMap { EventModel.fromFirestore($0) }
+        let events = snapshot.documents.compactMap { EventModel.fromFirestore($0) }
+        
+        // Sort by createdAt if available, otherwise by date string
+        let sortedEvents = events.sorted { event1, event2 in
+            if let date1 = event1.createdAt, let date2 = event2.createdAt {
+                return date1 > date2
+            }
+            return event1.date > event2.date
+        }
+        
+        print("✅ Found \(sortedEvents.count) events for organizer")
+        return sortedEvents
     }
     
     func fetchEventsByStatus(status: String, limit: Int = 50) async throws -> [EventModel] {

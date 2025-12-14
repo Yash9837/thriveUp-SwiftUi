@@ -253,7 +253,7 @@ struct RegistrationRow: View {
             
             Spacer()
             
-            Text(registration.status.capitalized)
+            Text((registration.status ?? "pending").capitalized)
                 .font(.caption)
                 .fontWeight(.medium)
                 .foregroundColor(statusColor)

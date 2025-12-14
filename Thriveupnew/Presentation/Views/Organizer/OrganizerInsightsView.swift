@@ -156,36 +156,8 @@ struct OrganizerInsightsView: View {
                                 
                                 VStack(spacing: 10) {
                                     ForEach(recentRegistrations.prefix(10)) { registration in
-                                        HStack(spacing: 12) {
-                                            Circle()
-                                                .fill(Color.brandPrimary.opacity(0.2))
-                                                .frame(width: 40, height: 40)
-                                                .overlay(
-                                                    Text(registration.userName.prefix(1).uppercased())
-                                                        .font(.system(size: 16, weight: .semibold))
-                                                        .foregroundColor(.brandPrimary)
-                                                )
-                                            
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text(registration.userName)
-                                                    .font(.system(size: 15, weight: .medium))
-                                                
-                                                Text(registration.registeredAt.formatted(date: .abbreviated, time: .shortened))
-                                                    .font(.system(size: 12))
-                                                    .foregroundColor(.gray)
-                                            }
-                                            
-                                            Spacer()
-                                            
-                                            Text(registration.status.capitalized)
-                                                .font(.system(size: 11, weight: .semibold))
-                                                .foregroundColor(.white)
-                                                .padding(.horizontal, 8)
-                                                .padding(.vertical, 4)
-                                                .background(registration.status == "confirmed" ? Color.green : Color.orange)
-                                                .cornerRadius(8)
-                                        }
-                                        .padding(.horizontal)
+                                        RecentRegistrationRow(registration: registration)
+                                            .padding(.horizontal)
                                         
                                         if registration.id != recentRegistrations.prefix(10).last?.id {
                                             Divider()
@@ -315,5 +287,46 @@ struct StatCard: View {
         .background(Color(.systemBackground))
         .cornerRadius(12)
         .shadow(color: Color.black.opacity(0.05), radius: 5, x: 0, y: 2)
+    }
+}
+
+// MARK: - Recent Registration Row
+struct RecentRegistrationRow: View {
+    let registration: RegistrationModel
+    
+    private var statusColor: Color {
+        (registration.status ?? "pending") == "confirmed" ? .green : .orange
+    }
+    
+    var body: some View {
+        HStack(spacing: 12) {
+            Circle()
+                .fill(Color.brandPrimary.opacity(0.2))
+                .frame(width: 40, height: 40)
+                .overlay(
+                    Text(registration.userName.prefix(1).uppercased())
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundColor(.brandPrimary)
+                )
+            
+            VStack(alignment: .leading, spacing: 2) {
+                Text(registration.userName)
+                    .font(.system(size: 15, weight: .medium))
+                
+                Text(registration.registeredAt.formatted(date: .abbreviated, time: .shortened))
+                    .font(.system(size: 12))
+                    .foregroundColor(.gray)
+            }
+            
+            Spacer()
+            
+            Text((registration.status ?? "pending").capitalized)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(.white)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(statusColor)
+                .cornerRadius(8)
+        }
     }
 }

@@ -31,21 +31,123 @@ class RegistrationRepository: ObservableObject {
     }
     
     func fetchUserRegistrations(userId: String) async throws -> [RegistrationModel] {
+        print("🔍 Fetching registrations for user: \(userId)")
+        
+        // Fetch registrations from registrations collection
         let snapshot = try await db.collection("registrations")
-            .whereField("userId", isEqualTo: userId)
-            .order(by: "registeredAt", descending: true)
+            .whereField("uid", isEqualTo: userId)
             .getDocuments()
         
-        return snapshot.documents.compactMap { RegistrationModel.fromFirestore($0) }
+        var registrations: [RegistrationModel] = []
+        
+        // Fetch user details once from users collection
+        let userDoc = try await db.collection("users").document(userId).getDocument()
+        let userData = userDoc.data()
+        
+        // For each registration, enrich with user data
+        for document in snapshot.documents {
+            guard let baseRegistration = RegistrationModel.fromFirestore(document) else { continue }
+            
+            if let userData = userData {
+                // Merge registration data with user data
+                let enrichedRegistration = RegistrationModel(
+                    id: baseRegistration.id,
+                    eventId: baseRegistration.eventId,
+                    uid: baseRegistration.uid,
+                    name: userData["name"] as? String ?? baseRegistration.name,
+                    collegeEmailID: userData["email"] as? String ?? baseRegistration.collegeEmailID,
+                    contactNumber: userData["ContactDetails"] as? String ?? baseRegistration.contactNumber,
+                    course: baseRegistration.course,
+                    department: baseRegistration.department,
+                    faNumber: baseRegistration.faNumber,
+                    facultyAdvisor: baseRegistration.facultyAdvisor,
+                    personalEmailID: userData["email"] as? String ?? baseRegistration.personalEmailID,
+                    registrationNo: baseRegistration.registrationNo,
+                    section: baseRegistration.section,
+                    specialization: baseRegistration.specialization,
+                    yearOfStudy: baseRegistration.yearOfStudy,
+                    qrCode: baseRegistration.qrCode,
+                    timestamp: baseRegistration.timestamp,
+                    status: baseRegistration.status,
+                    ticketNumber: baseRegistration.ticketNumber,
+                    notes: baseRegistration.notes
+                )
+                registrations.append(enrichedRegistration)
+            } else {
+                // User data not found, use registration as-is
+                registrations.append(baseRegistration)
+            }
+        }
+        
+        // Sort by timestamp (newest first)
+        let sorted = registrations.sorted { reg1, reg2 in
+            if let date1 = reg1.timestamp, let date2 = reg2.timestamp {
+                return date1 > date2
+            }
+            return false
+        }
+        
+        print("✅ Found \(sorted.count) registrations")
+        return sorted
     }
     
     func fetchEventRegistrations(eventId: String) async throws -> [RegistrationModel] {
+        print("🔍 Fetching registrations for event: \(eventId)")
+        
         let snapshot = try await db.collection("registrations")
             .whereField("eventId", isEqualTo: eventId)
-            .order(by: "registeredAt", descending: true)
             .getDocuments()
         
-        return snapshot.documents.compactMap { RegistrationModel.fromFirestore($0) }
+        var registrations: [RegistrationModel] = []
+        
+        // For each registration, fetch user details from users collection
+        for document in snapshot.documents {
+            guard let baseRegistration = RegistrationModel.fromFirestore(document) else { continue }
+            
+            // Fetch user details from users collection using uid
+            let userDoc = try await db.collection("users").document(baseRegistration.uid).getDocument()
+            
+            if let userData = userDoc.data() {
+                // Merge registration data with user data
+                let enrichedRegistration = RegistrationModel(
+                    id: baseRegistration.id,
+                    eventId: baseRegistration.eventId,
+                    uid: baseRegistration.uid,
+                    name: userData["name"] as? String ?? baseRegistration.name,
+                    collegeEmailID: userData["email"] as? String ?? baseRegistration.collegeEmailID,
+                    contactNumber: userData["ContactDetails"] as? String ?? baseRegistration.contactNumber,
+                    course: baseRegistration.course,
+                    department: baseRegistration.department,
+                    faNumber: baseRegistration.faNumber,
+                    facultyAdvisor: baseRegistration.facultyAdvisor,
+                    personalEmailID: userData["email"] as? String ?? baseRegistration.personalEmailID,
+                    registrationNo: baseRegistration.registrationNo,
+                    section: baseRegistration.section,
+                    specialization: baseRegistration.specialization,
+                    yearOfStudy: baseRegistration.yearOfStudy,
+                    qrCode: baseRegistration.qrCode,
+                    timestamp: baseRegistration.timestamp,
+                    status: baseRegistration.status,
+                    ticketNumber: baseRegistration.ticketNumber,
+                    notes: baseRegistration.notes
+                )
+                registrations.append(enrichedRegistration)
+            } else {
+                // User not found, use registration data as-is
+                registrations.append(baseRegistration)
+            }
+        }
+        
+        // Sort by timestamp (newest first)
+        let sorted = registrations.sorted { reg1, reg2 in
+            if let date1 = reg1.timestamp, let date2 = reg2.timestamp {
+                return date1 > date2
+            }
+            return false
+        }
+        
+        print("✅ Found \(sorted.count) registrations with user details")
+        return sorted
     }
     
     func updateRegistration(_ registration: RegistrationModel) async throws {
@@ -88,7 +190,7 @@ class RegistrationRepository: ObservableObject {
     
     func checkUserRegistration(userId: String, eventId: String) async throws -> RegistrationModel? {
         let snapshot = try await db.collection("registrations")
-            .whereField("userId", isEqualTo: userId)
+            .whereField("uid", isEqualTo: userId)
             .whereField("eventId", isEqualTo: eventId)
             .limit(to: 1)
             .getDocuments()
@@ -100,10 +202,51 @@ class RegistrationRepository: ObservableObject {
         let snapshot = try await db.collection("registrations")
             .whereField("eventId", isEqualTo: eventId)
             .whereField("status", isEqualTo: status)
-            .order(by: "registeredAt", descending: true)
             .getDocuments()
         
-        return snapshot.documents.compactMap { RegistrationModel.fromFirestore($0) }
+        var registrations: [RegistrationModel] = []
+        
+        // For each registration, fetch user details
+        for document in snapshot.documents {
+            guard let baseRegistration = RegistrationModel.fromFirestore(document) else { continue }
+            
+            let userDoc = try await db.collection("users").document(baseRegistration.uid).getDocument()
+            
+            if let userData = userDoc.data() {
+                let enrichedRegistration = RegistrationModel(
+                    id: baseRegistration.id,
+                    eventId: baseRegistration.eventId,
+                    uid: baseRegistration.uid,
+                    name: userData["name"] as? String ?? baseRegistration.name,
+                    collegeEmailID: userData["email"] as? String ?? baseRegistration.collegeEmailID,
+                    contactNumber: userData["ContactDetails"] as? String ?? baseRegistration.contactNumber,
+                    course: baseRegistration.course,
+                    department: baseRegistration.department,
+                    faNumber: baseRegistration.faNumber,
+                    facultyAdvisor: baseRegistration.facultyAdvisor,
+                    personalEmailID: userData["email"] as? String ?? baseRegistration.personalEmailID,
+                    registrationNo: baseRegistration.registrationNo,
+                    section: baseRegistration.section,
+                    specialization: baseRegistration.specialization,
+                    yearOfStudy: baseRegistration.yearOfStudy,
+                    qrCode: baseRegistration.qrCode,
+                    timestamp: baseRegistration.timestamp,
+                    status: baseRegistration.status,
+                    ticketNumber: baseRegistration.ticketNumber,
+                    notes: baseRegistration.notes
+                )
+                registrations.append(enrichedRegistration)
+            } else {
+                registrations.append(baseRegistration)
+            }
+        }
+        
+        return registrations.sorted { reg1, reg2 in
+            if let date1 = reg1.timestamp, let date2 = reg2.timestamp {
+                return date1 > date2
+            }
+            return false
+        }
     }
     
     func fetchCheckedInRegistrations(eventId: String) async throws -> [RegistrationModel] {
@@ -151,7 +294,6 @@ class RegistrationRepository: ObservableObject {
     func observeEventRegistrations(eventId: String, completion: @escaping ([RegistrationModel]) -> Void) -> ListenerRegistration {
         return db.collection("registrations")
             .whereField("eventId", isEqualTo: eventId)
-            .order(by: "registeredAt", descending: true)
             .addSnapshotListener { snapshot, error in
                 guard let snapshot = snapshot else {
                     completion([])
@@ -159,7 +301,16 @@ class RegistrationRepository: ObservableObject {
                 }
                 
                 let registrations = snapshot.documents.compactMap { RegistrationModel.fromFirestore($0) }
-                completion(registrations)
+                
+                // Sort by timestamp
+                let sorted = registrations.sorted { reg1, reg2 in
+                    if let date1 = reg1.timestamp, let date2 = reg2.timestamp {
+                        return date1 > date2
+                    }
+                    return false
+                }
+                
+                completion(sorted)
             }
     }
 }

@@ -217,7 +217,7 @@ struct RegistrationRowView: View {
     let registration: RegistrationModel
     
     var statusColor: Color {
-        switch registration.status {
+        switch registration.status ?? "pending" {
         case "confirmed":
             return .green
         case "pending":
@@ -257,7 +257,7 @@ struct RegistrationRowView: View {
             Spacer()
             
             // Status Badge
-            Text(registration.status.capitalized)
+            Text((registration.status ?? "pending").capitalized)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(.white)
                 .padding(.horizontal, 10)

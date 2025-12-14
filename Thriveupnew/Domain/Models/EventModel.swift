@@ -20,19 +20,31 @@ struct EventModel: Codable, Identifiable, Equatable, Hashable {
     let locationDetails: String
     var imageName: String
     let speakers: [Speaker]
-    let userId: String?
+    let userId: String?  // For backward compatibility
+    let organizerUid: String?  // New field from Firebase
     let description: String?
     var latitude: Double?
     var longitude: Double?
     let tags: [String]
+    let deadlineDate: Date?
+    let createdAt: Date?
+    let updatedAt: Date?
+    let status: String?
     
     var id: String { eventId }
+    
+    // Computed property to get organizer ID from either field
+    var organizerId: String? {
+        return organizerUid ?? userId
+    }
     
     init(eventId: String, title: String, category: String, attendanceCount: Int = 0,
          organizerName: String, date: String, time: String, location: String,
          locationDetails: String = "", imageName: String = "placeholder",
-         speakers: [Speaker] = [], userId: String? = nil, description: String? = nil,
-         latitude: Double? = nil, longitude: Double? = nil, tags: [String] = []) {
+         speakers: [Speaker] = [], userId: String? = nil, organizerUid: String? = nil,
+         description: String? = nil, latitude: Double? = nil, longitude: Double? = nil,
+         tags: [String] = [], deadlineDate: Date? = nil, createdAt: Date? = nil,
+         updatedAt: Date? = nil, status: String? = nil) {
         self.eventId = eventId
         self.title = title
         self.category = category
@@ -45,10 +57,15 @@ struct EventModel: Codable, Identifiable, Equatable, Hashable {
         self.imageName = imageName
         self.speakers = speakers
         self.userId = userId
+        self.organizerUid = organizerUid
         self.description = description
         self.latitude = latitude
         self.longitude = longitude
         self.tags = tags
+        self.deadlineDate = deadlineDate
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.status = status
     }
     
     init(from decoder: Decoder) throws {
@@ -70,6 +87,27 @@ struct EventModel: Codable, Identifiable, Equatable, Hashable {
         latitude = try container.decodeIfPresent(Double.self, forKey: .latitude)
         longitude = try container.decodeIfPresent(Double.self, forKey: .longitude)
         userId = try container.decodeIfPresent(String.self, forKey: .userId)
+        organizerUid = try container.decodeIfPresent(String.self, forKey: .organizerUid)
+        status = try container.decodeIfPresent(String.self, forKey: .status)
+        
+        // Handle timestamps
+        if let timestamp = try? container.decode(Timestamp.self, forKey: .deadlineDate) {
+            deadlineDate = timestamp.dateValue()
+        } else {
+            deadlineDate = nil
+        }
+        
+        if let timestamp = try? container.decode(Timestamp.self, forKey: .createdAt) {
+            createdAt = timestamp.dateValue()
+        } else {
+            createdAt = nil
+        }
+        
+        if let timestamp = try? container.decode(Timestamp.self, forKey: .updatedAt) {
+            updatedAt = timestamp.dateValue()
+        } else {
+            updatedAt = nil
+        }
     }
     
     func hash(into hasher: inout Hasher) {
@@ -82,11 +120,12 @@ struct EventModel: Codable, Identifiable, Equatable, Hashable {
         let speakers = (data["speakers"] as? [[String: Any]])?.compactMap { speakerData -> Speaker? in
             guard let name = speakerData["name"] as? String,
                   let imageURL = speakerData["imageURL"] as? String else { return nil }
-            return Speaker(name: name, imageURL: imageURL)
+            let status = speakerData["status"] as? String
+            return Speaker(name: name, imageURL: imageURL, status: status)
         } ?? []
         
         return EventModel(
-            eventId: document.documentID,
+            eventId: data["eventId"] as? String ?? document.documentID,
             title: data["title"] as? String ?? "",
             category: data["category"] as? String ?? "",
             attendanceCount: data["attendanceCount"] as? Int ?? 0,
@@ -98,15 +137,21 @@ struct EventModel: Codable, Identifiable, Equatable, Hashable {
             imageName: data["imageName"] as? String ?? "placeholder",
             speakers: speakers,
             userId: data["userId"] as? String,
+            organizerUid: data["organizerUid"] as? String,
             description: data["description"] as? String,
             latitude: data["latitude"] as? Double,
             longitude: data["longitude"] as? Double,
-            tags: data["tags"] as? [String] ?? []
+            tags: data["tags"] as? [String] ?? [],
+            deadlineDate: (data["deadlineDate"] as? Timestamp)?.dateValue(),
+            createdAt: (data["createdAt"] as? Timestamp)?.dateValue(),
+            updatedAt: (data["updatedAt"] as? Timestamp)?.dateValue(),
+            status: data["status"] as? String
         )
     }
     
     func toFirestore() -> [String: Any] {
         var dict: [String: Any] = [
+            "eventId": eventId,
             "title": title,
             "category": category,
             "attendanceCount": attendanceCount,
@@ -116,12 +161,24 @@ struct EventModel: Codable, Identifiable, Equatable, Hashable {
             "location": location,
             "locationDetails": locationDetails,
             "imageName": imageName,
-            "speakers": speakers.map { ["name": $0.name, "imageURL": $0.imageURL] },
+            "speakers": speakers.map { speaker in
+                var speakerDict: [String: Any] = [
+                    "name": speaker.name,
+                    "imageURL": speaker.imageURL
+                ]
+                if let status = speaker.status {
+                    speakerDict["status"] = status
+                }
+                return speakerDict
+            },
             "tags": tags
         ]
         
         if let userId = userId {
             dict["userId"] = userId
+        }
+        if let organizerUid = organizerUid {
+            dict["organizerUid"] = organizerUid
         }
         if let description = description {
             dict["description"] = description
@@ -132,6 +189,18 @@ struct EventModel: Codable, Identifiable, Equatable, Hashable {
         if let longitude = longitude {
             dict["longitude"] = longitude
         }
+        if let deadlineDate = deadlineDate {
+            dict["deadlineDate"] = Timestamp(date: deadlineDate)
+        }
+        if let createdAt = createdAt {
+            dict["createdAt"] = Timestamp(date: createdAt)
+        }
+        if let updatedAt = updatedAt {
+            dict["updatedAt"] = Timestamp(date: updatedAt)
+        }
+        if let status = status {
+            dict["status"] = status
+        }
         
         return dict
     }
@@ -141,6 +210,7 @@ struct Speaker: Codable, Identifiable, Equatable, Hashable {
     var id: String { name }
     var name: String
     var imageURL: String
+    var status: String?  // New field from Firebase (e.g., "accepted")
 }
 
 struct CategoryModel: Identifiable {

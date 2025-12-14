@@ -192,7 +192,7 @@ struct TicketCard: View {
     let event: EventModel
     
     var statusColor: Color {
-        switch registration.status {
+        switch registration.status ?? "pending" {
         case "confirmed":
             return .green
         case "pending":
@@ -205,7 +205,7 @@ struct TicketCard: View {
     }
     
     var statusIcon: String {
-        switch registration.status {
+        switch registration.status ?? "pending" {
         case "confirmed":
             return "checkmark.circle.fill"
         case "pending":
@@ -262,7 +262,7 @@ struct TicketCard: View {
                     HStack(spacing: 4) {
                         Image(systemName: statusIcon)
                             .font(.system(size: 10))
-                        Text(registration.status.capitalized)
+                        Text((registration.status ?? "pending").capitalized)
                             .font(.caption2)
                             .fontWeight(.semibold)
                     }

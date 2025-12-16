@@ -20,6 +20,7 @@ struct UserModel: Codable, Identifiable, Equatable {
     var role: String?  // Additional role field from DB
     var phoneNumber: String?  // Mapped from ContactDetails
     var college: String?
+    var collegeId: String?  // Extracted from email domain (e.g., "srmist" from "srmist.edu.in")
     var yearOfStudy: String?
     var course: String?
     var department: String?
@@ -51,6 +52,7 @@ struct UserModel: Codable, Identifiable, Equatable {
         case role
         case phoneNumber = "ContactDetails"
         case college
+        case collegeId = "college_id"
         case yearOfStudy
         case course
         case department
@@ -69,7 +71,7 @@ struct UserModel: Codable, Identifiable, Equatable {
     init(id: String, name: String, email: String, profileImageURL: String? = nil,
          bio: String? = nil, techStack: [String] = [], interests: [String] = [],
          userType: String = "user", role: String? = nil, phoneNumber: String? = nil, 
-         college: String? = nil, yearOfStudy: String? = nil, course: String? = nil, 
+         college: String? = nil, collegeId: String? = nil, yearOfStudy: String? = nil, course: String? = nil, 
          department: String? = nil, specialization: String? = nil, githubUrl: String? = nil, 
          linkedinUrl: String? = nil, poc: String? = nil, description: String? = nil,
          eventGroups: [String] = [], groups: [String] = [], lastActive: Date? = nil,
@@ -85,6 +87,7 @@ struct UserModel: Codable, Identifiable, Equatable {
         self.role = role
         self.phoneNumber = phoneNumber
         self.college = college
+        self.collegeId = collegeId
         self.yearOfStudy = yearOfStudy
         self.course = course
         self.department = department
@@ -113,6 +116,7 @@ struct UserModel: Codable, Identifiable, Equatable {
         role = try container.decodeIfPresent(String.self, forKey: .role)
         phoneNumber = try container.decodeIfPresent(String.self, forKey: .phoneNumber)
         college = try container.decodeIfPresent(String.self, forKey: .college)
+        collegeId = try container.decodeIfPresent(String.self, forKey: .collegeId)
         yearOfStudy = try container.decodeIfPresent(String.self, forKey: .yearOfStudy)
         course = try container.decodeIfPresent(String.self, forKey: .course)
         department = try container.decodeIfPresent(String.self, forKey: .department)
@@ -159,6 +163,7 @@ struct UserModel: Codable, Identifiable, Equatable {
         if let role = role { data["role"] = role }
         if let phoneNumber = phoneNumber { data["ContactDetails"] = phoneNumber }
         if let college = college { data["college"] = college }
+        if let collegeId = collegeId { data["college_id"] = collegeId }
         if let yearOfStudy = yearOfStudy { data["yearOfStudy"] = yearOfStudy }
         if let course = course { data["course"] = course }
         if let department = department { data["department"] = department }
@@ -172,16 +177,38 @@ struct UserModel: Codable, Identifiable, Equatable {
         if let lastActive = lastActive { data["lastActive"] = Timestamp(date: lastActive) }
         if let updatedAt = updatedAt { data["updatedAt"] = Timestamp(date: updatedAt) }
         
+        print("💾 UserModel.toFirestore - Saving keys: \(data.keys.sorted())")
+        print("💾 name: \(name), email: \(email), userType: \(userType)")
+        
         return data
     }
     
     static func fromFirestore(_ document: DocumentSnapshot) -> UserModel? {
-        guard let data = document.data() else { return nil }
+        guard let data = document.data() else {
+            print("❌ UserModel.fromFirestore: No data in document")
+            return nil
+        }
+        
+        print("📄 UserModel.fromFirestore - Document ID: \(document.documentID)")
+        print("📄 Raw data keys: \(data.keys.sorted())")
+        
+        // Check for required fields
+        guard let name = data["name"] as? String, !name.isEmpty else {
+            print("❌ UserModel.fromFirestore: Missing or empty 'name' field")
+            return nil
+        }
+        
+        guard let email = data["email"] as? String, !email.isEmpty else {
+            print("❌ UserModel.fromFirestore: Missing or empty 'email' field")
+            return nil
+        }
+        
+        print("✅ UserModel.fromFirestore: name=\(name), email=\(email)")
         
         return UserModel(
             id: document.documentID,
-            name: data["name"] as? String ?? "",
-            email: data["email"] as? String ?? "",
+            name: name,
+            email: email,
             profileImageURL: data["profileImageURL"] as? String,
             bio: data["bio"] as? String,
             techStack: data["techStack"] as? [String] ?? [],
@@ -190,6 +217,7 @@ struct UserModel: Codable, Identifiable, Equatable {
             role: data["role"] as? String,
             phoneNumber: data["ContactDetails"] as? String,
             college: data["college"] as? String,
+            collegeId: data["college_id"] as? String,
             yearOfStudy: data["yearOfStudy"] as? String,
             course: data["course"] as? String,
             department: data["department"] as? String,

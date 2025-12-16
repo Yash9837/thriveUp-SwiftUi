@@ -218,7 +218,7 @@ struct InterestsSelectionView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 100))], spacing: 12) {
                     ForEach(interests, id: \.self) { interest in
                         InterestChip(
-                            interest: interest,
+                            title: interest,
                             isSelected: selectedInterests.contains(interest)
                         ) {
                             if selectedInterests.contains(interest) {
@@ -237,30 +237,6 @@ struct InterestsSelectionView: View {
                         .foregroundColor(.secondary)
                 }
             }
-        }
-    }
-}
-
-struct InterestChip: View {
-    let interest: String
-    let isSelected: Bool
-    let action: () -> Void
-    
-    var body: some View {
-        Button(action: action) {
-            Text(interest)
-                .font(.subheadline)
-                .fontWeight(.medium)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .frame(maxWidth: .infinity)
-                .background(isSelected ? Color.brandPrimary : Color(.systemGray6))
-                .foregroundColor(isSelected ? .white : .primary)
-                .cornerRadius(20)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 20)
-                        .stroke(isSelected ? Color.brandPrimary : Color.clear, lineWidth: 2)
-                )
         }
     }
 }

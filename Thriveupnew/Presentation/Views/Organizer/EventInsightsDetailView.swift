@@ -154,9 +154,17 @@ struct EventInsightsDetailView: View {
     
     private var registrationsList: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Registrations (\(registrations.count))")
-                .font(.headline)
-                .fontWeight(.semibold)
+            HStack {
+                Text("Registrations")
+                    .font(.headline)
+                    .fontWeight(.semibold)
+                
+                Spacer()
+                
+                Text("\(registrations.count) total")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
             
             if isLoading {
                 ProgressView()
@@ -174,7 +182,7 @@ struct EventInsightsDetailView: View {
                 .padding(.vertical, 40)
             } else {
                 ForEach(registrations) { registration in
-                    RegistrationRow(registration: registration)
+                    DetailedRegistrationCard(registration: registration)
                 }
             }
         }
@@ -268,7 +276,7 @@ struct RegistrationRow: View {
     }
     
     private var statusColor: Color {
-        switch registration.status {
+        switch registration.status ?? "pending" {
         case "confirmed": return .green
         case "pending": return .orange
         case "cancelled": return .red
@@ -277,7 +285,7 @@ struct RegistrationRow: View {
     }
     
     private var statusIcon: String {
-        switch registration.status {
+        switch registration.status ?? "pending" {
         case "confirmed": return "checkmark.circle.fill"
         case "pending": return "clock.fill"
         case "cancelled": return "xmark.circle.fill"
@@ -290,6 +298,182 @@ struct RegistrationRow: View {
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
         return formatter.string(from: registration.registeredAt)
+    }
+}
+
+// MARK: - Detailed Registration Card
+
+struct DetailedRegistrationCard: View {
+    let registration: RegistrationModel
+    @State private var isExpanded = false
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Header - Always Visible
+            Button(action: { withAnimation { isExpanded.toggle() } }) {
+                HStack(spacing: 12) {
+                    Circle()
+                        .fill(statusColor.opacity(0.2))
+                        .frame(width: 50, height: 50)
+                        .overlay(
+                            Text(registration.userName.prefix(1).uppercased())
+                                .font(.system(size: 20, weight: .semibold))
+                                .foregroundColor(statusColor)
+                        )
+                    
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(registration.userName)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(.primary)
+                        
+                        Text(registration.userEmail)
+                            .font(.system(size: 13))
+                            .foregroundColor(.secondary)
+                    }
+                    
+                    Spacer()
+                    
+                    VStack(alignment: .trailing, spacing: 4) {
+                        Text((registration.status ?? "pending").capitalized)
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundColor(statusColor)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(statusColor.opacity(0.15))
+                            .cornerRadius(8)
+                        
+                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                .padding()
+            }
+            .buttonStyle(.plain)
+            
+            // Expanded Details
+            if isExpanded {
+                VStack(alignment: .leading, spacing: 12) {
+                    Divider()
+                    
+                    // User Details Grid
+                    VStack(alignment: .leading, spacing: 10) {
+                        if let contactNumber = registration.contactNumber {
+                            RegistrationDetailRow(icon: "phone.fill", title: "Contact", value: contactNumber)
+                        }
+                        
+                        if let course = registration.course {
+                            RegistrationDetailRow(icon: "book.fill", title: "Course", value: course)
+                        }
+                        
+                        if let department = registration.department {
+                            RegistrationDetailRow(icon: "building.2.fill", title: "Department", value: department)
+                        }
+                        
+                        if let year = registration.yearOfStudy {
+                            RegistrationDetailRow(icon: "graduationcap.fill", title: "Year", value: year)
+                        }
+                        
+                        if let section = registration.section {
+                            RegistrationDetailRow(icon: "rectangle.3.group.fill", title: "Section", value: section)
+                        }
+                        
+                        if let regNo = registration.registrationNo {
+                            RegistrationDetailRow(icon: "number", title: "Reg. No.", value: regNo)
+                        }
+                        
+                        if let collegeEmail = registration.collegeEmailID {
+                            RegistrationDetailRow(icon: "envelope.fill", title: "College Email", value: collegeEmail)
+                        }
+                        
+                        if let facultyAdvisor = registration.facultyAdvisor {
+                            RegistrationDetailRow(icon: "person.fill", title: "Faculty Advisor", value: facultyAdvisor)
+                        }
+                        
+                        if let faNumber = registration.faNumber {
+                            RegistrationDetailRow(icon: "phone.badge.plus.fill", title: "FA Number", value: faNumber)
+                        }
+                        
+                        if let specialization = registration.specialization {
+                            RegistrationDetailRow(icon: "star.fill", title: "Specialization", value: specialization)
+                        }
+                        
+                        Divider()
+                        
+                        // Registration Info
+                        HStack {
+                            Image(systemName: "calendar.badge.clock")
+                                .foregroundColor(.secondary)
+                                .font(.caption)
+                            Text("Registered: \(formattedDate)")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                        
+                        if let ticketNumber = registration.ticketNumber {
+                            HStack {
+                                Image(systemName: "ticket.fill")
+                                    .foregroundColor(.brandPrimary)
+                                    .font(.caption)
+                                Text("Ticket: \(ticketNumber)")
+                                    .font(.caption)
+                                    .foregroundColor(.brandPrimary)
+                                    .fontWeight(.medium)
+                            }
+                        }
+                    }
+                    .padding(.horizontal)
+                    .padding(.bottom, 12)
+                }
+            }
+        }
+        .background(Color(.systemBackground))
+        .cornerRadius(12)
+        .shadow(color: .black.opacity(0.05), radius: 4, x: 0, y: 2)
+    }
+    
+    private var statusColor: Color {
+        switch registration.status ?? "pending" {
+        case "confirmed": return .green
+        case "pending": return .orange
+        case "cancelled": return .red
+        default: return .gray
+        }
+    }
+    
+    private var formattedDate: String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter.string(from: registration.registeredAt)
+    }
+}
+
+// MARK: - Registration Detail Row
+
+struct RegistrationDetailRow: View {
+    let icon: String
+    let title: String
+    let value: String
+    
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.caption)
+                .foregroundColor(.brandPrimary)
+                .frame(width: 20)
+            
+            Text(title)
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .frame(width: 100, alignment: .leading)
+            
+            Text(value)
+                .font(.caption)
+                .foregroundColor(.primary)
+                .fontWeight(.medium)
+        }
     }
 }
 

@@ -10,6 +10,7 @@ import SwiftUI
 struct ProfileView: View {
     @EnvironmentObject var authViewModel: AuthViewModel
     @State private var showLogoutConfirmation = false
+    @State private var showRegisteredEvents = false
     @Environment(\.dismiss) var dismiss
     
     var body: some View {
@@ -87,6 +88,10 @@ struct ProfileView: View {
             }
         } message: {
             Text("Are you sure you want to log out?")
+        }
+        .sheet(isPresented: $showRegisteredEvents) {
+            MyRegisteredEventsView()
+                .environmentObject(authViewModel)
         }
     }
     
@@ -240,7 +245,7 @@ struct ProfileView: View {
             }
             
             Button {
-                // Navigate to my events
+                showRegisteredEvents = true
             } label: {
                 HStack {
                     Image(systemName: "calendar")

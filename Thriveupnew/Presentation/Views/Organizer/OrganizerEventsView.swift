@@ -92,7 +92,17 @@ struct OrganizerEventsView: View {
         
         isLoading = true
         do {
-            myEvents = try await eventRepository.fetchEventsByOrganizer(userId: userId)
+            let fetchedEvents = try await eventRepository.fetchEventsByOrganizer(userId: userId)
+            
+            // Sort by latest first (createdAt descending)
+            myEvents = fetchedEvents.sorted { event1, event2 in
+                guard let date1 = event1.createdAt, let date2 = event2.createdAt else {
+                    // If createdAt is nil, fallback to comparing by eventId (newer events typically have later IDs)
+                    return event1.eventId > event2.eventId
+                }
+                return date1 > date2
+            }
+            
             isLoading = false
         } catch {
             print("Error loading events: \(error.localizedDescription)")
@@ -139,6 +149,23 @@ struct OrganizerEventCard: View {
                     .lineLimit(2)
                     .foregroundColor(.primary)
                 
+                // Status Badge
+                if let status = event.status {
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(statusColor(for: status))
+                            .frame(width: 6, height: 6)
+                        Text(statusText(for: status))
+                            .font(.caption2)
+                            .fontWeight(.medium)
+                            .foregroundColor(statusColor(for: status))
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(statusColor(for: status).opacity(0.1))
+                    .cornerRadius(4)
+                }
+                
                 HStack(spacing: 4) {
                     Image(systemName: "calendar")
                         .font(.caption2)
@@ -175,6 +202,36 @@ struct OrganizerEventCard: View {
         .background(Color(.systemBackground))
         .cornerRadius(12)
         .shadow(color: .black.opacity(0.05), radius: 4, x: 0, y: 2)
+    }
+    
+    private func statusColor(for status: String) -> Color {
+        switch status.lowercased() {
+        case "inprocess":
+            return .orange
+        case "accepted", "approved":
+            return .green
+        case "rejected", "declined":
+            return .red
+        case "completed":
+            return .blue
+        default:
+            return .gray
+        }
+    }
+    
+    private func statusText(for status: String) -> String {
+        switch status.lowercased() {
+        case "inprocess":
+            return "In Review"
+        case "accepted", "approved":
+            return "Approved"
+        case "rejected", "declined":
+            return "Rejected"
+        case "completed":
+            return "Completed"
+        default:
+            return status.capitalized
+        }
     }
 }
 

@@ -14,19 +14,36 @@ struct EventRegistrationFormView: View {
     
     let event: EventModel
     
+    // Form fields - pre-filled from user profile where available
     @State private var fullName: String = ""
-    @State private var email: String = ""
-    @State private var phoneNumber: String = ""
+    @State private var collegeEmailID: String = ""
+    @State private var personalEmailID: String = ""
+    @State private var contactNumber: String = ""
+    @State private var registrationNo: String = ""
+    @State private var course: String = ""
+    @State private var department: String = ""
+    @State private var section: String = ""
+    @State private var specialization: String = ""
+    @State private var yearOfStudy: String = ""
+    @State private var facultyAdvisor: String = ""
+    @State private var faNumber: String = ""
     @State private var notes: String = ""
+    
     @State private var isSubmitting = false
-    @State private var showSuccessAlert = false
+    @State private var showQRCodePopup = false
     @State private var showErrorAlert = false
     @State private var errorMessage = ""
     @State private var generatedTicketId: String?
-    @State private var showTicket = false
+    @State private var generatedQRCode: String?
+    @State private var registrationComplete = false
     
     var isFormValid: Bool {
-        !fullName.isEmpty && !email.isEmpty && email.contains("@") && !phoneNumber.isEmpty
+        !fullName.isEmpty && 
+        !collegeEmailID.isEmpty && collegeEmailID.contains("@") && 
+        !contactNumber.isEmpty &&
+        !registrationNo.isEmpty &&
+        !department.isEmpty &&
+        !yearOfStudy.isEmpty
     }
     
     var body: some View {
@@ -43,39 +60,69 @@ struct EventRegistrationFormView: View {
                             .fontWeight(.bold)
                         
                         // Full Name
+                        FormField(title: "Full Name *", text: $fullName, placeholder: "Enter your full name")
+                            .autocapitalization(.words)
+                        
+                        // College Email
+                        FormField(title: "College Email ID *", text: $collegeEmailID, placeholder: "student@college.edu")
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .disabled(true) // Pre-filled from user profile
+                            .opacity(0.7)
+                        
+                        // Personal Email
+                        FormField(title: "Personal Email ID", text: $personalEmailID, placeholder: "personal@example.com")
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        
+                        // Contact Number
+                        FormField(title: "Contact Number *", text: $contactNumber, placeholder: "10-digit mobile number")
+                            .keyboardType(.phonePad)
+                        
+                        // Registration Number
+                        FormField(title: "Registration No. *", text: $registrationNo, placeholder: "Enter your registration number")
+                            .autocapitalization(.allCharacters)
+                        
+                        // Course
+                        FormField(title: "Course", text: $course, placeholder: "B.Tech, M.Tech, etc.")
+                        
+                        // Department
+                        FormField(title: "Department *", text: $department, placeholder: "C.Tech, CSE, etc.")
+                        
+                        // Section
+                        FormField(title: "Section", text: $section, placeholder: "M2, A1, etc.")
+                        
+                        // Specialization
+                        FormField(title: "Specialization", text: $specialization, placeholder: "Core, AI/ML, etc.")
+                        
+                        // Year of Study
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Full Name *")
+                            Text("Year of Study *")
                                 .font(.subheadline)
                                 .foregroundColor(.secondary)
                             
-                            TextField("Enter your full name", text: $fullName)
-                                .textFieldStyle(RoundedBorderTextFieldStyle())
-                                .autocapitalization(.words)
+                            Picker("Year of Study", selection: $yearOfStudy) {
+                                Text("Select Year").tag("")
+                                Text("First").tag("First")
+                                Text("Second").tag("Second")
+                                Text("Third").tag("Third")
+                                Text("Fourth").tag("Fourth")
+                                Text("Fifth").tag("Fifth")
+                            }
+                            .pickerStyle(MenuPickerStyle())
+                            .padding()
+                            .background(Color(.systemGray6))
+                            .cornerRadius(8)
                         }
                         
-                        // Email
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Email Address *")
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
-                            
-                            TextField("your.email@example.com", text: $email)
-                                .textFieldStyle(RoundedBorderTextFieldStyle())
-                                .textInputAutocapitalization(.never)
-                                .keyboardType(.emailAddress)
-                                .autocorrectionDisabled()
-                        }
+                        // Faculty Advisor
+                        FormField(title: "Faculty Advisor", text: $facultyAdvisor, placeholder: "Advisor name")
                         
-                        // Phone Number
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Phone Number *")
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
-                            
-                            TextField("Enter your phone number", text: $phoneNumber)
-                                .textFieldStyle(RoundedBorderTextFieldStyle())
-                                .keyboardType(.phonePad)
-                        }
+                        // FA Number
+                        FormField(title: "FA Number", text: $faNumber, placeholder: "Faculty advisor contact")
+                            .keyboardType(.phonePad)
                         
                         // Notes (Optional)
                         VStack(alignment: .leading, spacing: 8) {
@@ -147,29 +194,26 @@ struct EventRegistrationFormView: View {
                     }
                 }
             }
-            .alert("Registration Successful!", isPresented: $showSuccessAlert) {
-                Button("View Ticket") {
-                    showTicket = true
-                }
-                Button("Done") {
-                    dismiss()
-                }
-            } message: {
-                Text("Your registration has been submitted. You'll receive a confirmation ticket once approved by the organizer.")
-            }
             .alert("Registration Failed", isPresented: $showErrorAlert) {
                 Button("OK", role: .cancel) { }
             } message: {
                 Text(errorMessage)
             }
-            .sheet(isPresented: $showTicket) {
-                if let ticketId = generatedTicketId {
-                    EventTicketView(
-                        ticketId: ticketId,
-                        event: event,
-                        userName: fullName,
-                        userEmail: email
-                    )
+            .fullScreenCover(isPresented: $showQRCodePopup) {
+                RegistrationSuccessView(
+                    qrCode: generatedQRCode ?? "",
+                    ticketNumber: generatedTicketId ?? "",
+                    eventTitle: event.title,
+                    onDismiss: {
+                        registrationComplete = true
+                        dismiss()
+                    }
+                )
+                .interactiveDismissDisabled(true)
+            }
+            .onChange(of: registrationComplete) { _, isComplete in
+                if isComplete {
+                    dismiss()
                 }
             }
         }
@@ -177,8 +221,13 @@ struct EventRegistrationFormView: View {
             // Pre-fill with user data if available
             if let user = authViewModel.currentUser {
                 fullName = user.name
-                email = user.email
-                phoneNumber = user.phoneNumber ?? ""
+                collegeEmailID = user.email // Primary email from user account
+                personalEmailID = user.email // Can be edited if different
+                contactNumber = user.phoneNumber ?? ""
+                course = user.course ?? ""
+                department = user.department ?? ""
+                specialization = user.specialization ?? ""
+                yearOfStudy = user.yearOfStudy ?? ""
             }
         }
     }
@@ -257,38 +306,108 @@ struct EventRegistrationFormView: View {
                 // Generate ticket ID
                 let ticketId = "TKT-\(UUID().uuidString.prefix(8).uppercased())"
                 
-                // Create registration
+                // Generate QR code data (registration ID)
+                let registrationId = UUID().uuidString
+                let qrCodeString = generateQRCode(from: registrationId)
+                
+                // Create comprehensive registration with all fields
                 let registration = RegistrationModel(
-                    id: UUID().uuidString,
+                    id: registrationId,
                     eventId: event.id,
                     uid: userId,
                     name: fullName,
-                    personalEmailID: email,
+                    collegeEmailID: collegeEmailID,
+                    contactNumber: contactNumber,
+                    course: course.isEmpty ? nil : course,
+                    department: department,
+                    faNumber: faNumber.isEmpty ? nil : faNumber,
+                    facultyAdvisor: facultyAdvisor.isEmpty ? nil : facultyAdvisor,
+                    personalEmailID: personalEmailID.isEmpty ? nil : personalEmailID,
+                    registrationNo: registrationNo,
+                    section: section.isEmpty ? nil : section,
+                    specialization: specialization.isEmpty ? nil : specialization,
+                    yearOfStudy: yearOfStudy,
+                    qrCode: qrCodeString,
                     timestamp: Date(),
                     status: "pending", // Starts as pending, organizer can confirm
                     ticketNumber: ticketId,
                     notes: notes.isEmpty ? nil : notes
                 )
                 
+                print("📝 Creating registration with data: \\(registration.toFirestore())")
+                
                 // Save to Firestore
-                let registrationId = try await registrationRepository.createRegistration(registration)
+                let _ = try await registrationRepository.createRegistration(registration)
                 
                 // Increment event attendance
                 try await registrationRepository.incrementEventAttendance(eventId: event.id)
                 
                 await MainActor.run {
                     generatedTicketId = ticketId
+                    generatedQRCode = qrCodeString
                     isSubmitting = false
-                    showSuccessAlert = true
+                    showQRCodePopup = true
                 }
                 
             } catch {
+                print("❌ Registration failed: \\(error.localizedDescription)")
                 await MainActor.run {
                     errorMessage = error.localizedDescription
                     isSubmitting = false
                     showErrorAlert = true
                 }
             }
+        }
+    }
+    
+    // MARK: - QR Code Generation
+    
+    private func generateQRCode(from string: String) -> String {
+        let data = string.data(using: .utf8)!
+        
+        guard let qrFilter = CIFilter(name: "CIQRCodeGenerator") else {
+            return ""
+        }
+        
+        qrFilter.setValue(data, forKey: "inputMessage")
+        qrFilter.setValue("H", forKey: "inputCorrectionLevel")
+        
+        guard let qrImage = qrFilter.outputImage else {
+            return ""
+        }
+        
+        let transform = CGAffineTransform(scaleX: 10, y: 10)
+        let scaledImage = qrImage.transformed(by: transform)
+        
+        let context = CIContext()
+        guard let cgImage = context.createCGImage(scaledImage, from: scaledImage.extent) else {
+            return ""
+        }
+        
+        let uiImage = UIImage(cgImage: cgImage)
+        guard let pngData = uiImage.pngData() else {
+            return ""
+        }
+        
+        return pngData.base64EncodedString()
+    }
+}
+
+// MARK: - Form Field Helper Component
+
+struct FormField: View {
+    let title: String
+    @Binding var text: String
+    let placeholder: String
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+            
+            TextField(placeholder, text: $text)
+                .textFieldStyle(RoundedBorderTextFieldStyle())
         }
     }
 }

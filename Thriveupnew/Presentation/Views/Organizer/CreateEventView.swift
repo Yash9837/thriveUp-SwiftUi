@@ -36,6 +36,9 @@ struct CreateEventView: View {
     @State private var speakers: [SpeakerInput] = []
     @State private var showAddSpeaker = false
     
+    // Colleges
+    @State private var selectedCollegeIds: Set<String> = []
+    
     // Map
     @State private var showMapPicker = false
     
@@ -45,6 +48,21 @@ struct CreateEventView: View {
     @State private var errorMessage = ""
     
     let availableTags = ["Tech", "Innovation", "Workshop", "Conference", "Meetup", "Seminar", "Competition", "Festival", "Social"]
+    
+    // Top colleges with their IDs
+    let topColleges: [(name: String, id: String)] = [
+        ("SRM Institute of Science and Technology", "srmist"),
+        ("VIT University", "vit"),
+        ("BITS Pilani", "bitspilani"),
+        ("Manipal Institute of Technology", "manipal"),
+        ("Amity University", "amity"),
+        ("Lovely Professional University", "lpu"),
+        ("IIT Delhi", "iitdelhi"),
+        ("IIT Bombay", "iitbombay"),
+        ("NIT Trichy", "nittrichy"),
+        ("IIIT Hyderabad", "iiithyderabad"),
+        ("All Colleges", "all")
+    ]
     
     var body: some View {
         NavigationStack {
@@ -188,6 +206,51 @@ struct CreateEventView: View {
                     }
                 }
                 
+                // Eligible Colleges Section
+                Section {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Select which colleges can register")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                        
+                        FlowLayout(spacing: 8) {
+                            ForEach(topColleges, id: \.id) { college in
+                                CollegeChip(
+                                    name: college.name,
+                                    isSelected: selectedCollegeIds.contains(college.id),
+                                    action: {
+                                        if college.id == "all" {
+                                            // If "All Colleges" is selected, clear others and select all
+                                            if selectedCollegeIds.contains("all") {
+                                                selectedCollegeIds.remove("all")
+                                            } else {
+                                                selectedCollegeIds.removeAll()
+                                                selectedCollegeIds.insert("all")
+                                            }
+                                        } else {
+                                            // If any specific college is selected, remove "all"
+                                            selectedCollegeIds.remove("all")
+                                            if selectedCollegeIds.contains(college.id) {
+                                                selectedCollegeIds.remove(college.id)
+                                            } else {
+                                                selectedCollegeIds.insert(college.id)
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                        
+                        if selectedCollegeIds.isEmpty {
+                            Text("⚠️ Please select at least one college")
+                                .font(.caption)
+                                .foregroundColor(.orange)
+                        }
+                    }
+                } header: {
+                    Text("Eligible Colleges")
+                }
+                
                 // Tags Section
                 Section("Tags") {
                     FlowLayout(spacing: 8) {
@@ -269,7 +332,8 @@ struct CreateEventView: View {
         !location.isEmpty &&
         selectedImage != nil &&
         latitude != nil &&
-        longitude != nil
+        longitude != nil &&
+        !selectedCollegeIds.isEmpty
     }
     
     private func publishEvent() {
@@ -302,7 +366,7 @@ struct CreateEventView: View {
                 
                 // Convert speakers input to Speaker models
                 let speakerModels = speakers.map { speakerInput in
-                    Speaker(name: speakerInput.name, imageURL: speakerInput.imageURL, status: "accepted")
+                    Speaker(name: speakerInput.name, imageURL: speakerInput.imageURL)
                 }
                 
                 let event = EventModel(
@@ -323,9 +387,11 @@ struct CreateEventView: View {
                     latitude: latitude,
                     longitude: longitude,
                     tags: Array(selectedTags),
+                    collegeId: Array(selectedCollegeIds),
                     deadlineDate: deadlineDate,
                     createdAt: Date(),
-                    updatedAt: Date()
+                    updatedAt: Date(),
+                    status: "inprocess"
                 )
                 
                 _ = try await eventRepository.createEvent(event)
@@ -371,6 +437,7 @@ struct CreateEventView: View {
         latitude = nil
         longitude = nil
         selectedTags = []
+        selectedCollegeIds = []
         selectedImage = nil
         imageURL = ""
         speakers = []
@@ -623,6 +690,28 @@ struct TagChip: View {
                 .background(isSelected ? Color.brandPrimary : Color(.systemGray6))
                 .foregroundColor(isSelected ? .white : .primary)
                 .cornerRadius(16)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - College Chip
+
+struct CollegeChip: View {
+    let name: String
+    let isSelected: Bool
+    let action: () -> Void
+    
+    var body: some View {
+        Button(action: action) {
+            Text(name)
+                .font(.caption)
+                .fontWeight(.medium)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(isSelected ? Color.green : Color(.systemGray6))
+                .foregroundColor(isSelected ? .white : .primary)
+                .cornerRadius(12)
         }
         .buttonStyle(.plain)
     }

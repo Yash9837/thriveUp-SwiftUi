@@ -26,6 +26,7 @@ struct EventModel: Codable, Identifiable, Equatable, Hashable {
     var latitude: Double?
     var longitude: Double?
     let tags: [String]
+    let collegeId: [String]  // Array of college IDs eligible to register
     let deadlineDate: Date?
     let createdAt: Date?
     let updatedAt: Date?
@@ -43,7 +44,7 @@ struct EventModel: Codable, Identifiable, Equatable, Hashable {
          locationDetails: String = "", imageName: String = "placeholder",
          speakers: [Speaker] = [], userId: String? = nil, organizerUid: String? = nil,
          description: String? = nil, latitude: Double? = nil, longitude: Double? = nil,
-         tags: [String] = [], deadlineDate: Date? = nil, createdAt: Date? = nil,
+         tags: [String] = [], collegeId: [String] = [], deadlineDate: Date? = nil, createdAt: Date? = nil,
          updatedAt: Date? = nil, status: String? = nil) {
         self.eventId = eventId
         self.title = title
@@ -62,6 +63,7 @@ struct EventModel: Codable, Identifiable, Equatable, Hashable {
         self.latitude = latitude
         self.longitude = longitude
         self.tags = tags
+        self.collegeId = collegeId
         self.deadlineDate = deadlineDate
         self.createdAt = createdAt
         self.updatedAt = updatedAt
@@ -83,6 +85,7 @@ struct EventModel: Codable, Identifiable, Equatable, Hashable {
         imageName = try container.decodeIfPresent(String.self, forKey: .imageName) ?? "placeholder"
         speakers = try container.decodeIfPresent([Speaker].self, forKey: .speakers) ?? []
         tags = try container.decodeIfPresent([String].self, forKey: .tags) ?? []
+        collegeId = try container.decodeIfPresent([String].self, forKey: .collegeId) ?? []
         description = try container.decodeIfPresent(String.self, forKey: .description)
         latitude = try container.decodeIfPresent(Double.self, forKey: .latitude)
         longitude = try container.decodeIfPresent(Double.self, forKey: .longitude)
@@ -120,8 +123,7 @@ struct EventModel: Codable, Identifiable, Equatable, Hashable {
         let speakers = (data["speakers"] as? [[String: Any]])?.compactMap { speakerData -> Speaker? in
             guard let name = speakerData["name"] as? String,
                   let imageURL = speakerData["imageURL"] as? String else { return nil }
-            let status = speakerData["status"] as? String
-            return Speaker(name: name, imageURL: imageURL, status: status)
+            return Speaker(name: name, imageURL: imageURL)
         } ?? []
         
         return EventModel(
@@ -142,6 +144,7 @@ struct EventModel: Codable, Identifiable, Equatable, Hashable {
             latitude: data["latitude"] as? Double,
             longitude: data["longitude"] as? Double,
             tags: data["tags"] as? [String] ?? [],
+            collegeId: data["college_id"] as? [String] ?? [],
             deadlineDate: (data["deadlineDate"] as? Timestamp)?.dateValue(),
             createdAt: (data["createdAt"] as? Timestamp)?.dateValue(),
             updatedAt: (data["updatedAt"] as? Timestamp)?.dateValue(),
@@ -162,16 +165,13 @@ struct EventModel: Codable, Identifiable, Equatable, Hashable {
             "locationDetails": locationDetails,
             "imageName": imageName,
             "speakers": speakers.map { speaker in
-                var speakerDict: [String: Any] = [
+                [
                     "name": speaker.name,
                     "imageURL": speaker.imageURL
                 ]
-                if let status = speaker.status {
-                    speakerDict["status"] = status
-                }
-                return speakerDict
             },
-            "tags": tags
+            "tags": tags,
+            "college_id": collegeId
         ]
         
         if let userId = userId {
@@ -210,7 +210,6 @@ struct Speaker: Codable, Identifiable, Equatable, Hashable {
     var id: String { name }
     var name: String
     var imageURL: String
-    var status: String?  // New field from Firebase (e.g., "accepted")
 }
 
 struct CategoryModel: Identifiable {

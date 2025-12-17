@@ -12,11 +12,16 @@ struct EventDetailView: View {
     
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var authViewModel: AuthViewModel
+    @StateObject private var registrationRepository = RegistrationRepository()
     
     let event: EventModel
     
     @State private var showRegistration = false
     @State private var isBookmarked = false
+    @State private var isAlreadyRegistered = false
+    @State private var isCheckingRegistration = true
+    @State private var existingRegistration: RegistrationModel?
+    @State private var showRegistrationDetails = false
     
     var body: some View {
         NavigationStack {
@@ -143,24 +148,74 @@ struct EventDetailView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                // Register Button
-                Button {
-                    showRegistration = true
-                } label: {
-                    Text("Register for Event")
-                        .fontWeight(.semibold)
-                        .foregroundColor(.white)
+                // Register Button or Already Registered Info
+                VStack(spacing: 12) {
+                    if isCheckingRegistration {
+                        HStack {
+                            ProgressView()
+                                .progressViewStyle(CircularProgressViewStyle())
+                            Text("Checking registration status...")
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                        }
                         .frame(maxWidth: .infinity)
                         .padding()
-                        .background(Color.brandPrimary)
-                        .cornerRadius(12)
+                        .background(Color(.systemBackground))
+                    } else if isAlreadyRegistered {
+                        VStack(spacing: 8) {
+                            HStack {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundColor(.green)
+                                Text("Already Registered")
+                                    .fontWeight(.semibold)
+                                    .foregroundColor(.primary)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(Color.green.opacity(0.1))
+                            .cornerRadius(12)
+                            
+                            Button {
+                                showRegistrationDetails = true
+                            } label: {
+                                Text("View Registration Details")
+                                    .font(.subheadline)
+                                    .foregroundColor(.brandPrimary)
+                            }
+                        }
+                        .padding()
+                        .background(Color(.systemBackground))
+                    } else {
+                        Button {
+                            showRegistration = true
+                        } label: {
+                            Text("Register for Event")
+                                .fontWeight(.semibold)
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(Color.brandPrimary)
+                                .cornerRadius(12)
+                        }
+                        .padding()
+                        .background(Color(.systemBackground))
+                    }
                 }
-                .padding()
-                .background(Color(.systemBackground))
             }
             .sheet(isPresented: $showRegistration) {
                 EventRegistrationFormView(event: event)
                     .environmentObject(authViewModel)
+            }
+            .sheet(isPresented: $showRegistrationDetails) {
+                if let registration = existingRegistration {
+                    RegisteredEventDetailView(
+                        registration: registration,
+                        event: event
+                    )
+                }
+            }
+            .task {
+                await checkExistingRegistration()
             }
         }
     }
@@ -212,6 +267,35 @@ struct EventDetailView: View {
                 .font(.system(size: 60))
                 .foregroundColor(.white.opacity(0.3))
         )
+    }
+    
+    // MARK: - Check Existing Registration
+    
+    private func checkExistingRegistration() async {
+        guard let userId = authViewModel.currentUser?.id else {
+            await MainActor.run {
+                isCheckingRegistration = false
+            }
+            return
+        }
+        
+        do {
+            let registration = try await registrationRepository.checkUserRegistration(
+                userId: userId,
+                eventId: event.id
+            )
+            
+            await MainActor.run {
+                existingRegistration = registration
+                isAlreadyRegistered = (registration != nil)
+                isCheckingRegistration = false
+            }
+        } catch {
+            print("❌ Error checking registration: \\(error.localizedDescription)")
+            await MainActor.run {
+                isCheckingRegistration = false
+            }
+        }
     }
 }
 

@@ -34,15 +34,23 @@ class EventsViewModel: ObservableObject {
         print("🔄 Loading events - Category: \(category ?? "all")")
         
         do {
+            var fetchedEvents: [EventModel] = []
+            
             if let category = category {
                 print("📱 Fetching events by category: \(category)")
-                events = try await eventRepository.fetchEventsByCategory(category: category, limit: 50)
+                fetchedEvents = try await eventRepository.fetchEventsByCategory(category: category, limit: 50)
             } else {
                 print("📱 Fetching upcoming events")
-                events = try await eventRepository.fetchUpcomingEvents(limit: 50)
+                fetchedEvents = try await eventRepository.fetchUpcomingEvents(limit: 50)
             }
             
-            print("✅ Successfully fetched \(events.count) events from Firebase")
+            // Filter to show only accepted events to regular users
+            events = fetchedEvents.filter { event in
+                event.status?.lowercased() == "accepted" || event.status?.lowercased() == "approved"
+            }
+            
+            print("✅ Successfully fetched \(fetchedEvents.count) events from Firebase")
+            print("✅ Showing \(events.count) accepted events")
             
             // Shuffle for discovery variety
             events.shuffle()
@@ -73,8 +81,10 @@ class EventsViewModel: ObservableObject {
         errorMessage = nil
         
         do {
+            var fetchedEvents: [EventModel] = []
+            
             if interests.isEmpty {
-                events = try await eventRepository.fetchUpcomingEvents(limit: 50)
+                fetchedEvents = try await eventRepository.fetchUpcomingEvents(limit: 50)
             } else {
                 // Fetch events matching user interests
                 var allEvents: [EventModel] = []
@@ -84,11 +94,17 @@ class EventsViewModel: ObservableObject {
                     allEvents.append(contentsOf: categoryEvents)
                 }
                 
-                // Remove duplicates and shuffle
-                let uniqueEvents = Array(Set(allEvents))
-                events = uniqueEvents.shuffled()
+                // Remove duplicates
+                fetchedEvents = Array(Set(allEvents))
             }
             
+            // Filter to show only accepted events to regular users
+            events = fetchedEvents.filter { event in
+                event.status?.lowercased() == "accepted" || event.status?.lowercased() == "approved"
+            }
+            
+            // Shuffle
+            events.shuffle()
             currentEventIndex = 0
             isLoading = false
             

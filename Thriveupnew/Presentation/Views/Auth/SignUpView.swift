@@ -47,6 +47,15 @@ struct SignUpView: View {
     @State private var showTerms = false
     @State private var currentStep = 1
     
+    // Email Verification
+    @State private var showOTPVerification = false
+    @State private var otpCode = ""
+    @State private var sentOTP = ""
+    @State private var isVerifyingOTP = false
+    @State private var isSendingOTP = false
+    @State private var otpSentTime: Date?
+    @State private var isEmailVerified = false
+    
     let topColleges = [
         "SRM Institute of Science and Technology",
         "Vellore Institute of Technology (VIT)",
@@ -103,6 +112,11 @@ struct SignUpView: View {
                     }
                 }
                 
+                // Email Verification Status
+                if currentStep == 1 && !email.isEmpty {
+                    emailVerificationStatus
+                }
+                
                 // Navigation Buttons
                 HStack(spacing: 12) {
                     if currentStep > 1 {
@@ -122,7 +136,10 @@ struct SignUpView: View {
                     }
                     
                     Button {
-                        if currentStep < 3 {
+                        if currentStep == 1 && !isEmailVerified {
+                            // Show OTP verification sheet
+                            showOTPVerification = true
+                        } else if currentStep < 3 {
                             withAnimation {
                                 currentStep += 1
                             }
@@ -623,7 +640,8 @@ struct SignUpView: View {
                    isCollegeEmail(email) &&
                    password.count >= 6 &&
                    password == confirmPassword &&
-                   agreedToTerms
+                   agreedToTerms &&
+                   isEmailVerified
         case 2:
             return !phoneNumber.isEmpty && phoneNumber.count >= 10 && !college.isEmpty
         case 3:
@@ -644,6 +662,322 @@ struct SignUpView: View {
                lowercaseEmail.contains("@iiit") ||
                lowercaseEmail.contains("@nit") ||
                lowercaseEmail.contains("@iit")
+    }
+    
+    // MARK: - Email Verification UI
+    
+    private var emailVerificationStatus: some View {
+        VStack(spacing: 12) {
+            if isEmailVerified {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundColor(.green)
+                    Text("Email Verified")
+                        .font(.subheadline)
+                        .foregroundColor(.green)
+                }
+                .padding()
+                .frame(maxWidth: .infinity)
+                .background(Color.green.opacity(0.1))
+                .cornerRadius(12)
+            } else if isCollegeEmail(email) && email.isValidEmail {
+                Button {
+                    showOTPVerification = true
+                } label: {
+                    HStack {
+                        Image(systemName: "envelope.badge.shield.half.filled")
+                        Text("Verify Email")
+                        Spacer()
+                        Image(systemName: "arrow.right")
+                    }
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundColor(.white)
+                    .padding()
+                    .background(Color.brandPrimary)
+                    .cornerRadius(12)
+                }
+            }
+        }
+        .padding(.horizontal)
+        .sheet(isPresented: $showOTPVerification) {
+            OTPVerificationView(
+                email: email,
+                sentOTP: $sentOTP,
+                isVerified: $isEmailVerified,
+                onDismiss: {
+                    showOTPVerification = false
+                }
+            )
+            .presentationDetents([.height(450)])
+            .presentationDragIndicator(.visible)
+        }
+    }
+    
+    // MARK: - Helper Functions
+    
+    private func sendOTP() async {
+        isSendingOTP = true
+        
+        // Generate 6-digit OTP
+        let otp = String(format: "%06d", Int.random(in: 100000...999999))
+        sentOTP = otp
+        otpSentTime = Date()
+        
+        // In production, send OTP via email service (SendGrid, AWS SES, etc.)
+        // For now, we'll just print it (you can implement actual email sending)
+        print("📧 OTP sent to \(email): \(otp)")
+        
+        // Simulate network delay
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        
+        isSendingOTP = false
+    }
+}
+
+// MARK: - OTP Verification View
+
+struct OTPVerificationView: View {
+    let email: String
+    @Binding var sentOTP: String
+    @Binding var isVerified: Bool
+    let onDismiss: () -> Void
+    
+    @State private var otpCode = ""
+    @State private var isVerifying = false
+    @State private var isSending = false
+    @State private var errorMessage = ""
+    @State private var showError = false
+    @State private var otpSentTime: Date?
+    @State private var timeRemaining = 300 // 5 minutes
+    @State private var timer: Timer?
+    
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 24) {
+                // Header
+                VStack(spacing: 12) {
+                    Image(systemName: "envelope.badge.shield.half.filled")
+                        .font(.system(size: 60))
+                        .foregroundColor(.brandPrimary)
+                    
+                    Text("Verify Your Email")
+                        .font(.title2)
+                        .fontWeight(.bold)
+                    
+                    Text("We'll send a verification code to")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                    
+                    Text(email)
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundColor(.brandPrimary)
+                }
+                .padding(.top, 20)
+                
+                // Send OTP Button
+                if sentOTP.isEmpty {
+                    Button {
+                        Task {
+                            await sendOTP()
+                        }
+                    } label: {
+                        HStack {
+                            if isSending {
+                                ProgressView()
+                                    .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                            } else {
+                                Image(systemName: "paperplane.fill")
+                                Text("Send Verification Code")
+                            }
+                        }
+                        .font(.headline)
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .background(Color.brandPrimary)
+                        .cornerRadius(12)
+                    }
+                    .disabled(isSending)
+                    .padding(.horizontal)
+                } else {
+                    // OTP Input
+                    VStack(spacing: 16) {
+                        Text("Enter the 6-digit code")
+                            .font(.headline)
+                        
+                        TextField("000000", text: $otpCode)
+                            .font(.title2)
+                            .fontWeight(.bold)
+                            .multilineTextAlignment(.center)
+                            .keyboardType(.numberPad)
+                            .frame(height: 60)
+                            .padding(.horizontal)
+                            .background(Color(.systemGray6))
+                            .cornerRadius(12)
+                            .onChange(of: otpCode) { newValue in
+                                // Limit to 6 digits
+                                if newValue.count > 6 {
+                                    otpCode = String(newValue.prefix(6))
+                                }
+                            }
+                        
+                        // Timer
+                        if let sentTime = otpSentTime {
+                            Text("Code expires in \(formatTime(timeRemaining))")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                        
+                        // Verify Button
+                        Button {
+                            verifyOTP()
+                        } label: {
+                            HStack {
+                                if isVerifying {
+                                    ProgressView()
+                                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                                } else {
+                                    Image(systemName: "checkmark.shield.fill")
+                                    Text("Verify Code")
+                                }
+                            }
+                            .font(.headline)
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 16)
+                            .background(otpCode.count == 6 ? Color.brandPrimary : Color.gray)
+                            .cornerRadius(12)
+                        }
+                        .disabled(otpCode.count != 6 || isVerifying)
+                        
+                        // Resend Button
+                        Button {
+                            Task {
+                                await resendOTP()
+                            }
+                        } label: {
+                            Text("Didn't receive code? Resend")
+                                .font(.subheadline)
+                                .foregroundColor(.brandPrimary)
+                        }
+                        .disabled(isSending)
+                    }
+                    .padding(.horizontal)
+                }
+                
+                Spacer()
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button {
+                        stopTimer()
+                        onDismiss()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundColor(.gray)
+                    }
+                }
+            }
+            .alert("Error", isPresented: $showError) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text(errorMessage)
+            }
+            .onDisappear {
+                stopTimer()
+            }
+        }
+    }
+    
+    private func sendOTP() async {
+        isSending = true
+        errorMessage = ""
+        
+        // Generate 6-digit OTP
+        let otp = String(format: "%06d", Int.random(in: 100000...999999))
+        sentOTP = otp
+        otpSentTime = Date()
+        timeRemaining = 300
+        
+        // Start countdown timer
+        startTimer()
+        
+        // Development Mode: Show OTP in console for testing
+        print("🔐 DEVELOPMENT OTP: \(otp)")
+        print("📧 Attempting to send to: \(email)")
+        
+        // Send OTP via email service (Production)
+        do {
+            // Using Brevo - Free tier: 300 emails/day
+            try await EmailService.shared.sendOTPViaBrevo(to: email, otp: otp)
+            print("✅ OTP sent to \(email)")
+        } catch {
+            // For development: Show OTP in error message if email fails
+            print("❌ Error sending OTP: \(error.localizedDescription)")
+            print("💡 DEVELOPMENT MODE: Use this OTP from console: \(otp)")
+            
+            // Show helpful error message with OTP for development
+            errorMessage = "Email delivery failed. For development, use OTP from console: \(otp)"
+            showError = true
+            
+            // Don't reset sentOTP - allow user to continue with the generated OTP
+            // sentOTP = ""
+            // stopTimer()
+        }
+        
+        isSending = false
+    }
+    
+    private func resendOTP() async {
+        otpCode = ""
+        sentOTP = ""
+        stopTimer()
+        await sendOTP()
+    }
+    
+    private func verifyOTP() {
+        isVerifying = true
+        
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            if otpCode == sentOTP {
+                isVerified = true
+                stopTimer()
+                onDismiss()
+            } else {
+                errorMessage = "Invalid verification code. Please try again."
+                showError = true
+                otpCode = ""
+            }
+            isVerifying = false
+        }
+    }
+    
+    private func startTimer() {
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+            if timeRemaining > 0 {
+                timeRemaining -= 1
+            } else {
+                stopTimer()
+                errorMessage = "Verification code expired. Please request a new one."
+                showError = true
+                sentOTP = ""
+                otpSentTime = nil
+            }
+        }
+    }
+    
+    private func stopTimer() {
+        timer?.invalidate()
+        timer = nil
+    }
+    
+    private func formatTime(_ seconds: Int) -> String {
+        let minutes = seconds / 60
+        let remainingSeconds = seconds % 60
+        return String(format: "%d:%02d", minutes, remainingSeconds)
     }
 }
 

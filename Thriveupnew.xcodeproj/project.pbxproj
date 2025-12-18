@@ -13,6 +13,7 @@
 		B227A84B2EEAC83900F3E195 /* FirebaseDatabase in Frameworks */ = {isa = PBXBuildFile; productRef = B227A84A2EEAC83900F3E195 /* FirebaseDatabase */; };
 		B227A84D2EEAC83900F3E195 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = B227A84C2EEAC83900F3E195 /* FirebaseFirestore */; };
 		B227A84F2EEAC83900F3E195 /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = B227A84E2EEAC83900F3E195 /* FirebaseStorage */; };
+		B29808D02EF3F0E300AE4C75 /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = B29808CF2EF3F0E300AE4C75 /* FirebaseFunctions */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -33,6 +34,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B227A8452EEAC83900F3E195 /* FirebaseAILogic in Frameworks */,
+				B29808D02EF3F0E300AE4C75 /* FirebaseFunctions in Frameworks */,
 				B227A8492EEAC83900F3E195 /* FirebaseCore in Frameworks */,
 				B227A84B2EEAC83900F3E195 /* FirebaseDatabase in Frameworks */,
 				B227A84D2EEAC83900F3E195 /* FirebaseFirestore in Frameworks */,
@@ -48,6 +50,7 @@
 			isa = PBXGroup;
 			children = (
 				B227A7CD2EEAB0C600F3E195 /* Thriveupnew */,
+				B29808CE2EF3F0E300AE4C75 /* Frameworks */,
 				B227A7CC2EEAB0C600F3E195 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -58,6 +61,13 @@
 				B227A7CB2EEAB0C600F3E195 /* Thriveupnew.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		B29808CE2EF3F0E300AE4C75 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -86,6 +96,7 @@
 				B227A84A2EEAC83900F3E195 /* FirebaseDatabase */,
 				B227A84C2EEAC83900F3E195 /* FirebaseFirestore */,
 				B227A84E2EEAC83900F3E195 /* FirebaseStorage */,
+				B29808CF2EF3F0E300AE4C75 /* FirebaseFunctions */,
 			);
 			productName = Thriveupnew;
 			productReference = B227A7CB2EEAB0C600F3E195 /* Thriveupnew.app */;
@@ -398,6 +409,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = B227A8432EEAC83900F3E195 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseStorage;
+		};
+		B29808CF2EF3F0E300AE4C75 /* FirebaseFunctions */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B227A8432EEAC83900F3E195 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFunctions;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

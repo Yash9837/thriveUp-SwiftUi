@@ -31,17 +31,11 @@ struct FlickedView: View {
                         emptyStateView
                     } else {
                         // Card Stack
-                        cardStack
-                            .frame(maxHeight: .infinity)
-                        
-                        // Action Buttons
-                        actionButtons
-                        
-                        // Remaining Events Counter
-                        Text("\(viewModel.remainingEventsCount) events remaining")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                            .padding(.bottom, 8)
+                        ZStack {
+                            cardStack
+                        }
+                        .frame(maxHeight: .infinity)
+                        .padding(.vertical, 20)
                     }
                 }
             }
@@ -107,64 +101,6 @@ struct FlickedView: View {
         .padding(.vertical, 16)
     }
     
-    // MARK: - Action Buttons
-    
-    private var actionButtons: some View {
-        HStack(spacing: 40) {
-            // Skip Button
-            Button {
-                Task {
-                    if viewModel.currentEventIndex < viewModel.events.count {
-                        await viewModel.skipEvent(viewModel.events[viewModel.currentEventIndex])
-                    }
-                }
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.title)
-                    .fontWeight(.bold)
-                    .foregroundColor(.red)
-                    .frame(width: 60, height: 60)
-                    .background(Circle().fill(Color.white))
-                    .shadow(color: .black.opacity(0.1), radius: 10)
-            }
-            
-            // Info Button
-            Button {
-                if viewModel.currentEventIndex < viewModel.events.count {
-                    selectedEvent = viewModel.events[viewModel.currentEventIndex]
-                    showEventDetail = true
-                }
-            } label: {
-                Image(systemName: "info.circle")
-                    .font(.title2)
-                    .fontWeight(.bold)
-                    .foregroundColor(.blue)
-                    .frame(width: 50, height: 50)
-                    .background(Circle().fill(Color.white))
-                    .shadow(color: .black.opacity(0.1), radius: 10)
-            }
-            
-            // Like Button
-            Button {
-                Task {
-                    if viewModel.currentEventIndex < viewModel.events.count {
-                        await viewModel.likeEvent(viewModel.events[viewModel.currentEventIndex])
-                    }
-                }
-            } label: {
-                Image(systemName: "heart.fill")
-                    .font(.title)
-                    .fontWeight(.bold)
-                    .foregroundColor(.green)
-                    .frame(width: 60, height: 60)
-                    .background(Circle().fill(Color.white))
-                    .shadow(color: .black.opacity(0.1), radius: 10)
-            }
-        }
-        .padding(.vertical, 20)
-        .padding(.bottom, 10)
-    }
-    
     // MARK: - Loading View
     
     private var loadingView: some View {
@@ -221,42 +157,47 @@ struct FlickedView: View {
             let startIndex = viewModel.currentEventIndex
             let endIndex = min(startIndex + 3, viewModel.events.count)
             
+            // Show remaining events count at bottom
+            VStack {
+                Spacer()
+                Text("\(viewModel.remainingEventsCount) events remaining")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .padding(.bottom, 20)
+            }
+            .zIndex(-1)
+            
             ForEach(startIndex..<endIndex, id: \.self) { index in
                 let event = viewModel.events[index]
                 let offset = index - viewModel.currentEventIndex
                 
-                EventCardView(
+                SwipeableEventCard(
                     event: event,
-                    onLike: {
+                    onSwipeRight: {
+                        // Bookmark on right swipe
+                        guard let userId = authViewModel.currentUser?.id else { return }
                         Task {
-                            await viewModel.likeEvent(event)
+                            await viewModel.bookmarkEvent(event, userId: userId)
+                            await viewModel.skipEvent(event)
                         }
                     },
-                    onSkip: {
+                    onSwipeLeft: {
+                        // Skip on left swipe
                         Task {
                             await viewModel.skipEvent(event)
                         }
                     },
-                    onBookmark: {
-                        guard let userId = authViewModel.currentUser?.id else { return }
-                        Task {
-                            await viewModel.bookmarkEvent(event, userId: userId)
-                        }
-                    },
-                    isBookmarked: viewModel.bookmarkedEventIds.contains(event.eventId)
-                )
-                .padding(.horizontal, 20)
-                .padding(.vertical, 10)
-                .scaleEffect(offset == 0 ? 1.0 : 0.95 - Double(offset) * 0.05)
-                .offset(y: CGFloat(offset) * 10)
-                .opacity(offset == 0 ? 1.0 : 0.5)
-                .allowsHitTesting(offset == 0)
-                .onTapGesture {
-                    if offset == 0 {
+                    onTap: {
+                        // Show detail in sheet
                         selectedEvent = event
                         showEventDetail = true
                     }
-                }
+                )
+                .scaleEffect(offset == 0 ? 1.0 : 0.92 - Double(offset) * 0.04)
+                .offset(y: CGFloat(offset) * 8)
+                .opacity(offset == 0 ? 1.0 : 0.3)
+                .allowsHitTesting(offset == 0)
+                .zIndex(Double(10 - offset))
             }
         }
     }

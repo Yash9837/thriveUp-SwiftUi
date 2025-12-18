@@ -7,6 +7,36 @@
 
 import SwiftUI
 
+// MARK: - Card Size Enum
+
+enum CardSize {
+    case medium     // 200x140 image (default)
+    case large      // 280x200 image (featured)
+    case extraLarge // 340x240 image (trending - full width scroll)
+    
+    var imageSize: CGSize {
+        switch self {
+        case .medium:
+            return CGSize(width: 200, height: 140)
+        case .large:
+            return CGSize(width: 280, height: 200)
+        case .extraLarge:
+            return CGSize(width: 340, height: 240)
+        }
+    }
+    
+    var cardWidth: CGFloat {
+        switch self {
+        case .medium:
+            return 200
+        case .large:
+            return 280
+        case .extraLarge:
+            return 340
+        }
+    }
+}
+
 struct EventDiscoveryView: View {
     @StateObject private var viewModel = EventsViewModel()
     @EnvironmentObject var authViewModel: AuthViewModel
@@ -19,6 +49,8 @@ struct EventDiscoveryView: View {
     @State private var showMyTickets = false
     @State private var selectedCategoryForViewAll: String?
     @State private var showCategoryEvents = false
+    @State private var showNewEventsPopup = false
+    @State private var newEventsToShow: [EventModel] = []
     
     var eventsByCategory: [String: [EventModel]] {
         var grouped: [String: [EventModel]] = [:]
@@ -29,6 +61,49 @@ struct EventDiscoveryView: View {
             }
         }
         return grouped
+    }
+    
+    // Get trending events (most registered/attended)
+    var trendingEvents: [EventModel] {
+        // Sort by registration count or a trending score
+        // For now, return top 5 most recent events across all categories
+        return Array(viewModel.events.prefix(5))
+    }
+    
+    // Get 2-3 newest events for popup
+    var newestEvents: [EventModel] {
+        // Return 2-3 most recent events
+        return Array(viewModel.events.prefix(3))
+    }
+    
+    // Determine card size for each category
+    func cardSize(for category: String) -> CardSize {
+        switch category.lowercased() {
+        case "fun and entertainment", "club and societies":
+            return .large
+        case "tech and innovation", "career connect", "cultural", "hackathons":
+            return .medium
+        default:
+            return .medium
+        }
+    }
+    
+    // Ordered categories as requested
+    var orderedCategories: [String] {
+        let order = [
+            "Tech and Innovation",
+            "Fun and Entertainment",
+            "Career Connect",
+            "Cultural",
+            "Club and Societies",
+            "Hackathons"
+        ]
+        
+        // Filter to only include categories that exist in AppConstants and have events
+        return order.filter { category in
+            AppConstants.eventCategories.contains { $0.lowercased() == category.lowercased() } &&
+            eventsByCategory[category] != nil
+        }
     }
     
     var filteredEvents: [EventModel] {
@@ -61,11 +136,30 @@ struct EventDiscoveryView: View {
                         // Category Sections with Horizontal Scrolling
                         ScrollView {
                             VStack(spacing: 24) {
-                                ForEach(AppConstants.eventCategories, id: \.self) { category in
+                                // Trending Section (Extra Large Cards)
+                                if !trendingEvents.isEmpty {
+                                    CategorySection(
+                                        category: "🔥 Trending Now",
+                                        events: trendingEvents,
+                                        cardSize: .extraLarge,
+                                        onEventTap: { event in
+                                            selectedEvent = event
+                                            showEventDetail = true
+                                        },
+                                        onViewAll: {
+                                            // Could show all trending events
+                                        },
+                                        bookmarkedIds: viewModel.bookmarkedEventIds
+                                    )
+                                }
+                                
+                                // Regular Category Sections with Dynamic Sizes
+                                ForEach(orderedCategories, id: \.self) { category in
                                     if let events = eventsByCategory[category], !events.isEmpty {
                                         CategorySection(
                                             category: category,
                                             events: events,
+                                            cardSize: cardSize(for: category),
                                             onEventTap: { event in
                                                 selectedEvent = event
                                                 showEventDetail = true
@@ -97,6 +191,9 @@ struct EventDiscoveryView: View {
                 if let userId = authViewModel.currentUser?.id {
                     await viewModel.loadBookmarks(userId: userId)
                 }
+                
+                // Check if we should show new events popup (only on first app launch)
+                checkAndShowNewEventsPopup()
             }
             .refreshable {
                 guard authViewModel.isAuthenticated else { return }
@@ -126,10 +223,36 @@ struct EventDiscoveryView: View {
                     CategoryEventsView(category: category, events: events)
                 }
             }
+            .sheet(isPresented: $showNewEventsPopup) {
+                NewEventsPopupView(events: newEventsToShow) {
+                    showNewEventsPopup = false
+                }
+            }
             .alert("Error", isPresented: $viewModel.showError) {
                 Button("OK", role: .cancel) { }
             } message: {
                 Text(viewModel.errorMessage ?? "An error occurred")
+            }
+        }
+    }
+    
+    // MARK: - Helper Functions
+    
+    private func checkAndShowNewEventsPopup() {
+        let hasShownPopupKey = "hasShownNewEventsPopup_\(Date().formatted(date: .abbreviated, time: .omitted))"
+        
+        // Check if popup has been shown today
+        if !UserDefaults.standard.bool(forKey: hasShownPopupKey) {
+            // Get newest events
+            newEventsToShow = newestEvents
+            
+            // Only show if there are events
+            if !newEventsToShow.isEmpty {
+                // Delay slightly to ensure smooth presentation
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    showNewEventsPopup = true
+                    UserDefaults.standard.set(true, forKey: hasShownPopupKey)
+                }
             }
         }
     }
@@ -316,6 +439,7 @@ struct EventDiscoveryView: View {
 struct CategorySection: View {
     let category: String
     let events: [EventModel]
+    var cardSize: CardSize = .medium
     let onEventTap: (EventModel) -> Void
     let onViewAll: () -> Void
     let bookmarkedIds: Set<String>
@@ -325,7 +449,7 @@ struct CategorySection: View {
             // Section Header
             HStack {
                 Text(category)
-                    .font(.title3)
+                    .font(cardSize == .extraLarge ? .title : (cardSize == .large ? .title2 : .title3))
                     .fontWeight(.bold)
                 
                 Spacer()
@@ -346,19 +470,39 @@ struct CategorySection: View {
             .padding(.horizontal, 16)
             
             // Horizontal Scrolling Events
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    ForEach(events) { event in
-                        EventCard(
-                            event: event,
-                            isBookmarked: bookmarkedIds.contains(event.eventId)
-                        )
-                        .onTapGesture {
-                            onEventTap(event)
+            if cardSize == .extraLarge {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 20) {
+                        ForEach(events) { event in
+                            EventCard(
+                                event: event,
+                                cardSize: cardSize,
+                                isBookmarked: bookmarkedIds.contains(event.eventId)
+                            )
+                            .onTapGesture {
+                                onEventTap(event)
+                            }
                         }
                     }
+                    .padding(.horizontal, 16)
                 }
-                .padding(.horizontal, 16)
+                .scrollTargetBehavior(.paging)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: cardSize == .large ? 16 : 12) {
+                        ForEach(events) { event in
+                            EventCard(
+                                event: event,
+                                cardSize: cardSize,
+                                isBookmarked: bookmarkedIds.contains(event.eventId)
+                            )
+                            .onTapGesture {
+                                onEventTap(event)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
             }
         }
     }
@@ -368,16 +512,22 @@ struct CategorySection: View {
 
 struct EventCard: View {
     let event: EventModel
+    var cardSize: CardSize = .medium
     let isBookmarked: Bool
     
     var body: some View {
+        // Vertical Layout Card (medium, large, extraLarge)
+        verticalCard
+    }
+    
+    // Vertical Card Layout
+    private var verticalCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             // Event Image
             ZStack(alignment: .topTrailing) {
-                // Fixed size placeholder/image
                 Rectangle()
                     .fill(Color(.systemGray5))
-                    .frame(width: 200, height: 140)
+                    .frame(width: cardSize.imageSize.width, height: cardSize.imageSize.height)
                     .overlay(
                         AsyncImage(url: URL(string: event.imageName)) { phase in
                             switch phase {
@@ -385,141 +535,73 @@ struct EventCard: View {
                                 image
                                     .resizable()
                                     .aspectRatio(contentMode: .fill)
-                                    .frame(width: 200, height: 140)
+                                    .frame(width: cardSize.imageSize.width, height: cardSize.imageSize.height)
                                     .clipped()
                             case .failure, .empty:
                                 Image(systemName: "photo")
                                     .foregroundColor(.secondary)
-                                    .font(.title)
+                                    .font(cardSize == .large ? .largeTitle : .title)
                             @unknown default:
                                 EmptyView()
                             }
                         }
                     )
-                    .cornerRadius(12)
+                    .cornerRadius(cardSize == .large ? 16 : 12)
                 
                 // Bookmark Badge
                 if isBookmarked {
                     Image(systemName: "bookmark.fill")
                         .foregroundColor(.brandPrimary)
-                        .font(.caption)
-                        .padding(6)
+                        .font(cardSize == .extraLarge || cardSize == .large ? .body : .caption)
+                        .padding(cardSize == .extraLarge || cardSize == .large ? 8 : 6)
                         .background(Color.white.opacity(0.9))
                         .clipShape(Circle())
-                        .padding(8)
+                        .padding(cardSize == .extraLarge || cardSize == .large ? 12 : 8)
                 }
             }
             
             // Event Info
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: cardSize == .extraLarge ? 8 : (cardSize == .large ? 6 : 4)) {
                 Text(event.title)
-                    .font(.subheadline)
+                    .font(cardSize == .extraLarge ? .title3 : (cardSize == .large ? .headline : .subheadline))
                     .fontWeight(.semibold)
                     .lineLimit(2)
-                    .frame(width: 200, alignment: .leading)
+                    .frame(width: cardSize.cardWidth, alignment: .leading)
                     .foregroundColor(.primary)
                 
                 HStack(spacing: 4) {
                     Image(systemName: "calendar")
-                        .font(.caption2)
+                        .font(cardSize == .extraLarge ? .body : (cardSize == .large ? .caption : .caption2))
                     Text(event.date)
-                        .font(.caption)
+                        .font(cardSize == .extraLarge ? .subheadline : (cardSize == .large ? .caption : .caption))
                 }
                 .foregroundColor(.secondary)
                 
                 HStack(spacing: 4) {
                     Image(systemName: "mappin.circle.fill")
-                        .font(.caption2)
+                        .font(cardSize == .extraLarge ? .body : (cardSize == .large ? .caption : .caption2))
                     Text(event.location)
-                        .font(.caption)
-                        .lineLimit(1)
-                }
-                .foregroundColor(.secondary)
-            }
-            .frame(width: 200)
-        }
-        .frame(width: 200)
-        .background(Color(.systemBackground))
-    }
-}
-
-// MARK: - Event List Card (Search Results)
-
-struct EventListCard: View {
-    let event: EventModel
-    let isBookmarked: Bool
-    
-    var body: some View {
-        HStack(spacing: 12) {
-            // Event Image
-            Rectangle()
-                .fill(Color(.systemGray5))
-                .frame(width: 100, height: 100)
-                .overlay(
-                    AsyncImage(url: URL(string: event.imageName)) { phase in
-                        switch phase {
-                        case .success(let image):
-                            image
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                                .frame(width: 100, height: 100)
-                                .clipped()
-                        case .failure, .empty:
-                            Image(systemName: "photo")
-                                .foregroundColor(.secondary)
-                        @unknown default:
-                            EmptyView()
-                        }
-                    }
-                )
-                .cornerRadius(12)
-            
-            // Event Info
-            VStack(alignment: .leading, spacing: 6) {
-                Text(event.title)
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                    .lineLimit(2)
-                    .foregroundColor(.primary)
-                
-                HStack(spacing: 4) {
-                    Image(systemName: "calendar")
-                        .font(.caption2)
-                    Text(event.date)
-                        .font(.caption)
-                }
-                .foregroundColor(.secondary)
-                
-                HStack(spacing: 4) {
-                    Image(systemName: "mappin.circle.fill")
-                        .font(.caption2)
-                    Text(event.location)
-                        .font(.caption)
+                        .font(cardSize == .extraLarge ? .subheadline : (cardSize == .large ? .caption : .caption))
                         .lineLimit(1)
                 }
                 .foregroundColor(.secondary)
                 
-                Text(event.category)
-                    .font(.caption2)
-                    .fontWeight(.medium)
-                    .foregroundColor(.brandPrimary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color.brandPrimary.opacity(0.1))
-                    .cornerRadius(6)
+                // Show category badge for large and extraLarge cards
+                if cardSize == .large || cardSize == .extraLarge {
+                    Text(event.category)
+                        .font(cardSize == .extraLarge ? .caption : .caption2)
+                        .fontWeight(.medium)
+                        .padding(.horizontal, cardSize == .extraLarge ? 10 : 8)
+                        .padding(.vertical, cardSize == .extraLarge ? 5 : 4)
+                        .background(Color.brandPrimary.opacity(0.1))
+                        .foregroundColor(.brandPrimary)
+                        .cornerRadius(6)
+                }
             }
-            
-            Spacer()
-            
-            if isBookmarked {
-                Image(systemName: "bookmark.fill")
-                    .foregroundColor(.brandPrimary)
-            }
+            .frame(width: cardSize.cardWidth)
         }
-        .padding(12)
+        .frame(width: cardSize.cardWidth)
         .background(Color(.systemBackground))
-        .cornerRadius(12)
-        .shadow(color: .black.opacity(0.05), radius: 4, x: 0, y: 2)
     }
 }
 

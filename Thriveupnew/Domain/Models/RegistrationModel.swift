@@ -26,9 +26,10 @@ struct RegistrationModel: Codable, Identifiable, Equatable {
     let yearOfStudy: String?  // "Year of Study"
     let qrCode: String?
     let timestamp: Date?
-    let status: String?  // Optional status field
+    var status: String?  // Optional status field
     var ticketNumber: String?
     var notes: String?
+    var hasCheckedIn: Bool  // Check-in status
     
     // Computed properties for backward compatibility
     var userId: String { uid }
@@ -55,7 +56,8 @@ struct RegistrationModel: Codable, Identifiable, Equatable {
          timestamp: Date? = nil,
          status: String? = "confirmed",
          ticketNumber: String? = nil,
-         notes: String? = nil) {
+         notes: String? = nil,
+         hasCheckedIn: Bool = false) {
         self.id = id
         self.eventId = eventId
         self.uid = uid
@@ -76,6 +78,7 @@ struct RegistrationModel: Codable, Identifiable, Equatable {
         self.status = status
         self.ticketNumber = ticketNumber
         self.notes = notes
+        self.hasCheckedIn = hasCheckedIn
     }
     
     // MARK: - Firestore Conversion
@@ -104,6 +107,7 @@ struct RegistrationModel: Codable, Identifiable, Equatable {
         if let status = status { data["status"] = status }
         if let ticketNumber = ticketNumber { data["ticketNumber"] = ticketNumber }
         if let notes = notes { data["notes"] = notes }
+        data["hasCheckedIn"] = hasCheckedIn
         
         return data
     }
@@ -139,7 +143,8 @@ struct RegistrationModel: Codable, Identifiable, Equatable {
             timestamp: timestamp,
             status: data["status"] as? String,
             ticketNumber: data["ticketNumber"] as? String,
-            notes: data["notes"] as? String
+            notes: data["notes"] as? String,
+            hasCheckedIn: data["hasCheckedIn"] as? Bool ?? false
         )
     }
 }

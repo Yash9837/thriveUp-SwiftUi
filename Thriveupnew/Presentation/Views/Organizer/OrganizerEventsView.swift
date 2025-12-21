@@ -2,7 +2,11 @@
 //  OrganizerEventsView.swift
 //  ThriveUp
 //
-//  Created on 12/13/25.
+//  "PREMIUM QUIRKY & LIVELY" - Final Polish
+//  - Tilted Background Icons (Quirky)
+//  - High-Fidelity Glassmorphism (Premium)
+//  - Status Filtering (Dropdown - Black Card)
+//  - Action Button on Cards
 //
 
 import SwiftUI
@@ -14,53 +18,105 @@ struct OrganizerEventsView: View {
     @State private var myEvents: [EventModel] = []
     @State private var isLoading = false
     @State private var selectedEvent: EventModel?
-    @State private var showEventDetail = false
     @State private var showEventInsights = false
+    
+    // Filtering State
+    @State private var selectedStatusFilter: StatusFilter = .all
+    @State private var isSelectorExpanded = false
+    
+    enum StatusFilter: String, CaseIterable {
+        case all = "All Events"
+        case reviewing = "Reviewing"
+        case live = "Live Events"
+        
+        var icon: String {
+            switch self {
+            case .all: return "tray.full.fill"
+            case .reviewing: return "hourglass"
+            case .live: return "antenna.radiowaves.left.and.right"
+            }
+        }
+    }
+    
+    // Lively Animation States
+    @State private var animateEntry = false
+    
+    // Derived Data
+    private var filteredEvents: [EventModel] {
+        switch selectedStatusFilter {
+        case .all:
+            return myEvents
+        case .reviewing:
+            return myEvents.filter { ($0.status?.lowercased() ?? "") == "inprocess" }
+        case .live:
+            return myEvents.filter { ["accepted", "approved"].contains($0.status?.lowercased() ?? "") }
+        }
+    }
     
     var body: some View {
         NavigationStack {
             ZStack {
-                Color(.systemBackground)
+                // Canvas Background
+                Color(uiColor: .systemGroupedBackground)
                     .ignoresSafeArea()
                 
-                if isLoading {
-                    ProgressView("Loading your events...")
-                } else if myEvents.isEmpty {
-                    emptyState
-                } else {
-                    ScrollView {
-                        LazyVStack(spacing: 12) {
-                            ForEach(myEvents) { event in
-                                OrganizerEventCard(event: event)
-                                    .onTapGesture {
-                                        selectedEvent = event
-                                        showEventInsights = true
+                VStack(spacing: 0) {
+                    // 1. LIVELY HEADER
+                    headerSection
+                        .padding(.bottom, 20)
+                        
+                    if isLoading {
+                        Spacer()
+                        VStack(spacing: 16) {
+                            ProgressView().scaleEffect(1.5).tint(.primary)
+                            Text("Loading your magic...")
+                                .font(.caption.bold())
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                    } else if myEvents.isEmpty {
+                        emptyState
+                    } else {
+                        ScrollView(showsIndicators: false) {
+                            VStack(spacing: 24) {
+                                // 2. BLACK CARD STATUS SELECTOR (From Insights)
+                                statusSelectorSection
+                                    .offset(y: animateEntry ? 0 : 30)
+                                    .opacity(animateEntry ? 1 : 0)
+                                    .zIndex(1) // Keep dropdown on top
+                                
+                                // 3. EVENT LIST (Lively Cards)
+                                LazyVStack(spacing: 24) {
+                                    ForEach(Array(filteredEvents.enumerated()), id: \.element.id) { index, event in
+                                        OrganizerQuirkyCard(event: event)
+                                            .onTapGesture {
+                                                let generator = UIImpactFeedbackGenerator(style: .light)
+                                                generator.impactOccurred()
+                                                selectedEvent = event
+                                                showEventInsights = true
+                                            }
+                                            // Scroll Transition Simulation (Entry Stagger)
+                                            .offset(y: animateEntry ? 0 : 50)
+                                            .opacity(animateEntry ? 1 : 0)
+                                            .animation(
+                                                .spring(response: 0.6, dampingFraction: 0.7).delay(Double(index) * 0.08),
+                                                value: animateEntry
+                                            )
                                     }
+                                }
                             }
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, 120) // Spacing for Navigation Bar
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
                     }
                 }
             }
-            .navigationTitle("My Events")
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button {
-                        Task {
-                            await loadMyEvents()
-                        }
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                }
-            }
+            .navigationBarHidden(true)
             .task {
                 await loadMyEvents()
+                withAnimation { animateEntry = true }
             }
-            .refreshable {
-                await loadMyEvents()
-            }
+            .refreshable { await loadMyEvents() }
             .sheet(isPresented: $showEventInsights) {
                 if let event = selectedEvent {
                     EventInsightsDetailView(event: event)
@@ -69,40 +125,157 @@ struct OrganizerEventsView: View {
         }
     }
     
+    // MARK: - COMPONENTS
+    
+    private var headerSection: some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: -4) {
+                Text("MANAGE")
+                    .font(.system(size: 14, weight: .heavy))
+                    .tracking(2)
+                    .foregroundStyle(.secondary)
+                
+                Text("Events") // Title Case
+                    .font(.system(size: 42, weight: .black))
+                    .foregroundStyle(Color.primary)
+            }
+            
+            Spacer()
+            
+            // Refresh Action
+            Button {
+                Task { await loadMyEvents() }
+            } label: {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(14)
+                    .background(Color.black)
+                    .clipShape(Circle())
+                    .shadow(color: Color.black.opacity(0.1), radius: 8, x: 0, y: 4)
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 20)
+        .background(Color(uiColor: .systemGroupedBackground))
+    }
+    
+    // MARK: - BLACK CARD SELECTOR (Replaces Pills)
+    private var statusSelectorSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                let generator = UIImpactFeedbackGenerator(style: .medium)
+                generator.impactOccurred()
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
+                    isSelectorExpanded.toggle()
+                }
+            } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("FILTER BY")
+                            .font(.system(size: 10, weight: .heavy))
+                            .tracking(1)
+                            .foregroundStyle(.white.opacity(0.6))
+                        
+                        Text(selectedStatusFilter.rawValue.uppercased())
+                            .font(.system(size: 20, weight: .black))
+                            .foregroundStyle(.white)
+                    }
+                    
+                    Spacer()
+                    
+                    Image(systemName: "chevron.down.circle.fill")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(.white)
+                        .rotationEffect(.degrees(isSelectorExpanded ? 180 : 0))
+                }
+                .padding(24)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PlainButtonStyle())
+            
+            if isSelectorExpanded {
+                VStack(spacing: 0) {
+                    Divider()
+                        .background(Color.white.opacity(0.2))
+                        .padding(.horizontal, 24)
+                    
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(StatusFilter.allCases, id: \.self) { filter in
+                            Button {
+                                let generator = UIImpactFeedbackGenerator(style: .light)
+                                generator.impactOccurred()
+                                selectedStatusFilter = filter
+                                withAnimation { isSelectorExpanded = false }
+                            } label: {
+                                HStack {
+                                    Image(systemName: filter.icon)
+                                        .font(.system(size: 14))
+                                        .foregroundStyle(selectedStatusFilter == filter ? .white : .white.opacity(0.5))
+                                        .frame(width: 24)
+                                    
+                                    Text(filter.rawValue)
+                                        .font(.system(size: 16, weight: .bold))
+                                        .foregroundStyle(selectedStatusFilter == filter ? .white : .white.opacity(0.7))
+                                    Spacer()
+                                    if selectedStatusFilter == filter {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .foregroundStyle(Color.green)
+                                    }
+                                }
+                                .padding(.vertical, 10)
+                            }
+                        }
+                    }
+                    .padding(24)
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .background(
+            LinearGradient(colors: [Color(white: 0.12), .black], startPoint: .topLeading, endPoint: .bottomTrailing)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 32))
+        .overlay(
+            RoundedRectangle(cornerRadius: 32)
+                .strokeBorder(Color.white.opacity(0.1), lineWidth: 1)
+        )
+        .shadow(color: Color.black.opacity(0.2), radius: 15, x: 0, y: 8)
+    }
+    
     private var emptyState: some View {
         VStack(spacing: 24) {
-            Image(systemName: "calendar.badge.plus")
-                .font(.system(size: 80))
-                .foregroundColor(.secondary)
+            Spacer()
+            ZStack {
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: 140, height: 140)
+                    .shadow(color: .black.opacity(0.05), radius: 15)
+                
+                Image(systemName: "hand.wave.fill")
+                    .font(.system(size: 60))
+                    .foregroundStyle(.orange)
+            }
             
-            Text("No Events Yet")
-                .font(.title2)
-                .fontWeight(.bold)
-            
-            Text("Create your first event to get started")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
+            Text("It's quiet here...\nToo quiet.")
+                .font(.title3.bold())
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
+                .foregroundStyle(.secondary)
+            
+            Spacer()
         }
     }
     
     private func loadMyEvents() async {
         guard let userId = authViewModel.currentUser?.id else { return }
-        
         isLoading = true
         do {
             let fetchedEvents = try await eventRepository.fetchEventsByOrganizer(userId: userId)
-            
-            // Sort by latest first (createdAt descending)
-            myEvents = fetchedEvents.sorted { event1, event2 in
-                guard let date1 = event1.createdAt, let date2 = event2.createdAt else {
-                    // If createdAt is nil, fallback to comparing by eventId (newer events typically have later IDs)
-                    return event1.eventId > event2.eventId
-                }
-                return date1 > date2
+            // Sort by latest
+            myEvents = fetchedEvents.sorted {
+                 if let d1 = $0.createdAt, let d2 = $1.createdAt { return d1 > d2 }
+                 return $0.eventId > $1.eventId
             }
-            
             isLoading = false
         } catch {
             print("Error loading events: \(error.localizedDescription)")
@@ -111,126 +284,132 @@ struct OrganizerEventsView: View {
     }
 }
 
-// MARK: - Organizer Event Card
-
-struct OrganizerEventCard: View {
+// MARK: - QUIRKY EVENT CARD (The "Lively" Signature)
+struct OrganizerQuirkyCard: View {
     let event: EventModel
+    @State private var isPressed = false
     
     var body: some View {
-        HStack(spacing: 12) {
-            // Event Image
-            Rectangle()
-                .fill(Color(.systemGray5))
-                .frame(width: 80, height: 80)
-                .overlay(
-                    AsyncImage(url: URL(string: event.imageName)) { phase in
-                        switch phase {
-                        case .success(let image):
-                            image
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                                .frame(width: 80, height: 80)
-                                .clipped()
-                        case .failure, .empty:
-                            Image(systemName: "photo")
-                                .foregroundColor(.secondary)
-                        @unknown default:
-                            EmptyView()
-                        }
+        ZStack(alignment: .bottomLeading) {
+            // 1. FULL IMAGE
+            GeometryReader { geo in
+                AsyncImage(url: URL(string: event.imageName)) { phase in
+                    if let image = phase.image {
+                        image.resizable().aspectRatio(contentMode: .fill)
+                    } else {
+                        Rectangle().fill(Color(uiColor: .systemGray6))
                     }
-                )
-                .cornerRadius(12)
-            
-            // Event Info
-            VStack(alignment: .leading, spacing: 6) {
-                Text(event.title)
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                    .lineLimit(2)
-                    .foregroundColor(.primary)
-                
-                // Status Badge
-                if let status = event.status {
-                    HStack(spacing: 4) {
-                        Circle()
-                            .fill(statusColor(for: status))
-                            .frame(width: 6, height: 6)
-                        Text(statusText(for: status))
-                            .font(.caption2)
-                            .fontWeight(.medium)
-                            .foregroundColor(statusColor(for: status))
-                    }
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(statusColor(for: status).opacity(0.1))
-                    .cornerRadius(4)
                 }
-                
-                HStack(spacing: 4) {
-                    Image(systemName: "calendar")
-                        .font(.caption2)
-                    Text(event.date)
-                        .font(.caption)
-                }
-                .foregroundColor(.secondary)
-                
-                HStack(spacing: 4) {
-                    Image(systemName: "person.3.fill")
-                        .font(.caption2)
-                    Text("\(event.attendanceCount) registered")
-                        .font(.caption)
-                }
-                .foregroundColor(.brandPrimary)
-                
-                Text(event.category)
-                    .font(.caption2)
-                    .fontWeight(.medium)
-                    .foregroundColor(.brandPrimary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color.brandPrimary.opacity(0.1))
-                    .cornerRadius(6)
+                .frame(width: geo.size.width, height: geo.size.height)
+                .clipped()
             }
             
-            Spacer()
+            // 2. GRADIENT OVERLAY
+            LinearGradient(
+                colors: [.black.opacity(0), .black.opacity(0.4), .black.opacity(0.9)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
             
-            Image(systemName: "chevron.right")
-                .foregroundColor(.secondary)
-                .font(.caption)
+            // 3. GIANT TILTED ICON (The "Quirky" Element)
+            // Pushed to Top-Right
+            VStack {
+                HStack {
+                    Spacer()
+                    Image(systemName: categoryIcon(for: event.category))
+                        .font(.system(size: 110))
+                        .foregroundStyle(.white.opacity(0.08)) // Subtle Ghost
+                        .rotationEffect(.degrees(15))
+                        .offset(x: 30, y: -20)
+                }
+                Spacer()
+            }
+            
+            // 4. CONTENT INFO (Updated Layout with Button)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    // Status Pill
+                    Text(statusText(for: event.status ?? "").uppercased())
+                        .font(.system(size: 11, weight: .black))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(statusColor(for: event.status ?? "").opacity(0.9))
+                        .clipShape(Capsule())
+                        .shadow(radius: 4)
+                    
+                    Spacer()
+                }
+                
+                Spacer()
+                
+                HStack(alignment: .bottom, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(event.title)
+                            .font(.system(size: 26, weight: .black)) // Heavy & Large
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                            .shadow(color: .black.opacity(0.3), radius: 2, x: 0, y: 1)
+                        
+                        HStack(spacing: 12) {
+                            Label(event.date, systemImage: "calendar")
+                                .font(.system(size: 13, weight: .bold))
+                            
+                            Label("\(event.attendanceCount) Going", systemImage: "person.2.fill")
+                                .font(.system(size: 13, weight: .bold))
+                        }
+                        .foregroundStyle(.white.opacity(0.9))
+                    }
+                    
+                    Spacer()
+                    
+                    // Black Action Button
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 20, weight: .black))
+                        .foregroundStyle(.white)
+                        .frame(width: 50, height: 50)
+                        .background(Color.black)
+                        .clipShape(Circle())
+                        .overlay(
+                           Circle().strokeBorder(Color.white.opacity(0.2), lineWidth: 1)
+                        )
+                        .shadow(color: .black.opacity(0.3), radius: 8, x: 0, y: 4)
+                }
+            }
+            .padding(24)
         }
-        .padding(12)
-        .background(Color(.systemBackground))
-        .cornerRadius(12)
-        .shadow(color: .black.opacity(0.05), radius: 4, x: 0, y: 2)
+        .frame(height: 260) // Tall & Impactful
+        .clipShape(RoundedRectangle(cornerRadius: 32))
+        .shadow(color: Color.black.opacity(0.2), radius: 15, x: 0, y: 8)
+        .scaleEffect(isPressed ? 0.98 : 1)
+        .onLongPressGesture(minimumDuration: 100, pressing: { pressing in
+            withAnimation(.easeInOut(duration: 0.1)) { isPressed = pressing }
+        }, perform: {})
+    }
+    
+    // Helpers
+    private func categoryIcon(for category: String) -> String {
+        switch category.lowercased() {
+        case "tech": return "laptopcomputer"
+        case "social": return "party.popper.fill"
+        default: return "star.fill"
+        }
     }
     
     private func statusColor(for status: String) -> Color {
         switch status.lowercased() {
-        case "inprocess":
-            return .orange
-        case "accepted", "approved":
-            return .green
-        case "rejected", "declined":
-            return .red
-        case "completed":
-            return .blue
-        default:
-            return .gray
+        case "accepted", "approved": return .green
+        case "inprocess": return .orange
+        case "rejected": return .red
+        default: return .blue
         }
     }
     
     private func statusText(for status: String) -> String {
         switch status.lowercased() {
-        case "inprocess":
-            return "In Review"
-        case "accepted", "approved":
-            return "Approved"
-        case "rejected", "declined":
-            return "Rejected"
-        case "completed":
-            return "Completed"
-        default:
-            return status.capitalized
+        case "inprocess": return "Reviewing"
+        case "accepted", "approved": return "Live"
+        default: return status
         }
     }
 }

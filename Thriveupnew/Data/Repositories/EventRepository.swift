@@ -45,7 +45,7 @@ class EventRepository: ObservableObject {
     
     func fetchAllEvents(limit: Int = 50) async throws -> [EventModel] {
         let snapshot = try await db.collection("events")
-            .order(by: "timestamp", descending: true)
+            .order(by: "createdAt", descending: true)
             .limit(to: limit)
             .getDocuments()
         
@@ -90,7 +90,7 @@ class EventRepository: ObservableObject {
     func fetchEventsByStatus(status: String, limit: Int = 50) async throws -> [EventModel] {
         let snapshot = try await db.collection("events")
             .whereField("status", isEqualTo: status)
-            .order(by: "timestamp", descending: true)
+            .order(by: "createdAt", descending: true)
             .limit(to: limit)
             .getDocuments()
         

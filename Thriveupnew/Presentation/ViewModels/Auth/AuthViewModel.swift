@@ -266,6 +266,35 @@ class AuthViewModel: ObservableObject {
             throw error
         }
     }
+     
+    // MARK: - Email Verification (Mock OTP)
+    
+    private var generatedOTP: String?
+    
+    @MainActor
+    func sendOTP(to email: String) async throws {
+        // Generate 6-digit code
+        let otp = String(format: "%06d", Int.random(in: 100000...999999))
+        self.generatedOTP = otp
+        
+        print("📧 Generaring OTP for \(email)...")
+        
+        // Use Real Email Service (Brevo - Confirmed working)
+        do {
+            try await EmailService.shared.sendOTPViaBrevo(to: email, otp: otp)
+            print("✅ OTP sent via Brevo")
+        } catch {
+            print("❌ Failed to send OTP email: \(error.localizedDescription)")
+            // Fallback for development/testing if API fails
+            print("⚠️ FALLBACK: Verification Code is \(otp)")
+            throw error
+        }
+    }
+    
+    func verifyOTP(_ code: String) -> Bool {
+        guard let generated = generatedOTP else { return false }
+        return code == generated
+    }
     
     // MARK: - Sign Out
     
@@ -344,7 +373,7 @@ class AuthViewModel: ObservableObject {
     }
     
     @MainActor
-    func updateProfileImage(imageData: Data) async throws {
+    func updateProfileImage(imageData: Data) async throws -> String {
         guard let userId = currentUser?.id else {
             throw AuthError.notAuthenticated
         }
@@ -358,11 +387,13 @@ class AuthViewModel: ObservableObject {
             updatedUser?.profileImageURL = imageURL
             
             if let updatedUser = updatedUser {
-                try await userRepository.updateUser(updatedUser)
+                // We don't necessarily need to call updateUser again here since updateProfileImage handles the DB update
+                // But we update our local state
                 currentUser = updatedUser
             }
             
             isLoading = false
+            return imageURL
         } catch {
             isLoading = false
             throw error
@@ -393,6 +424,18 @@ class AuthViewModel: ObservableObject {
             isLoading = false
             throw error
         }
+    }
+    
+    // MARK: - Club Photo Upload (Organizer)
+    
+    @MainActor
+    func uploadClubPhoto(imageData: Data) async throws -> String {
+        guard let userId = currentUser?.id else {
+            throw AuthError.notAuthenticated
+        }
+        
+        let imageURL = try await userRepository.uploadClubPhoto(userId: userId, imageData: imageData)
+        return imageURL
     }
     
     // MARK: - Delete Account

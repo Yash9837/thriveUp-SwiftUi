@@ -21,21 +21,21 @@ struct MyTicketsView: View {
     
     enum TicketFilter: String, CaseIterable {
         case all = "All"
-        case upcoming = "Upcoming"
         case pending = "Pending"
         case confirmed = "Confirmed"
+        case cancelled = "Cancelled"
     }
     
     var filteredRegistrations: [RegistrationModel] {
         switch selectedFilter {
         case .all:
             return registrations
-        case .upcoming:
-            return registrations.filter { $0.status == "confirmed" }
         case .pending:
             return registrations.filter { $0.status == "pending" }
         case .confirmed:
             return registrations.filter { $0.status == "confirmed" }
+        case .cancelled:
+            return registrations.filter { $0.status == "cancelled" || $0.status == "rejected" }
         }
     }
     
@@ -177,10 +177,12 @@ struct MyTicketsView: View {
         switch filter {
         case .all:
             return registrations.count
-        case .upcoming, .confirmed:
+        case .confirmed:
             return registrations.filter { $0.status == "confirmed" }.count
         case .pending:
             return registrations.filter { $0.status == "pending" }.count
+        case .cancelled:
+            return registrations.filter { $0.status == "cancelled" || $0.status == "rejected" }.count
         }
     }
 }

@@ -31,6 +31,8 @@ struct UserModel: Codable, Identifiable, Equatable {
     var description: String?  // Description field from DB
     var eventGroups: [String]  // Event groups array
     var groups: [String]  // Groups array
+    var clubName: String?  // Club affiliation name (for organizers)
+    var clubPhotoURL: String?  // Club photo URL (for organizers)
     var lastActive: Date?
     var updatedAt: Date?
     let createdAt: Date
@@ -63,6 +65,8 @@ struct UserModel: Codable, Identifiable, Equatable {
         case description = "Description"
         case eventGroups
         case groups
+        case clubName
+        case clubPhotoURL
         case lastActive
         case updatedAt
         case createdAt
@@ -74,7 +78,8 @@ struct UserModel: Codable, Identifiable, Equatable {
          college: String? = nil, collegeId: String? = nil, yearOfStudy: String? = nil, course: String? = nil, 
          department: String? = nil, specialization: String? = nil, githubUrl: String? = nil, 
          linkedinUrl: String? = nil, poc: String? = nil, description: String? = nil,
-         eventGroups: [String] = [], groups: [String] = [], lastActive: Date? = nil,
+         eventGroups: [String] = [], groups: [String] = [], clubName: String? = nil,
+         clubPhotoURL: String? = nil, lastActive: Date? = nil,
          updatedAt: Date? = nil, createdAt: Date = Date()) {
         self.id = id
         self.name = name
@@ -98,6 +103,8 @@ struct UserModel: Codable, Identifiable, Equatable {
         self.description = description
         self.eventGroups = eventGroups
         self.groups = groups
+        self.clubName = clubName
+        self.clubPhotoURL = clubPhotoURL
         self.lastActive = lastActive
         self.updatedAt = updatedAt
         self.createdAt = createdAt
@@ -127,6 +134,8 @@ struct UserModel: Codable, Identifiable, Equatable {
         description = try container.decodeIfPresent(String.self, forKey: .description)
         eventGroups = try container.decodeIfPresent([String].self, forKey: .eventGroups) ?? []
         groups = try container.decodeIfPresent([String].self, forKey: .groups) ?? []
+        clubName = try container.decodeIfPresent(String.self, forKey: .clubName)
+        clubPhotoURL = try container.decodeIfPresent(String.self, forKey: .clubPhotoURL)
         
         if let timestamp = try? container.decode(Timestamp.self, forKey: .lastActive) {
             lastActive = timestamp.dateValue()
@@ -174,6 +183,8 @@ struct UserModel: Codable, Identifiable, Equatable {
         if let description = description { data["Description"] = description }
         if !eventGroups.isEmpty { data["eventGroups"] = eventGroups }
         if !groups.isEmpty { data["groups"] = groups }
+        if let clubName = clubName { data["clubName"] = clubName }
+        if let clubPhotoURL = clubPhotoURL { data["clubPhotoURL"] = clubPhotoURL }
         if let lastActive = lastActive { data["lastActive"] = Timestamp(date: lastActive) }
         if let updatedAt = updatedAt { data["updatedAt"] = Timestamp(date: updatedAt) }
         
@@ -228,6 +239,8 @@ struct UserModel: Codable, Identifiable, Equatable {
             description: data["Description"] as? String,
             eventGroups: data["eventGroups"] as? [String] ?? [],
             groups: data["groups"] as? [String] ?? [],
+            clubName: data["clubName"] as? String,
+            clubPhotoURL: data["clubPhotoURL"] as? String,
             lastActive: (data["lastActive"] as? Timestamp)?.dateValue(),
             updatedAt: (data["updatedAt"] as? Timestamp)?.dateValue(),
             createdAt: (data["createdAt"] as? Timestamp)?.dateValue() ?? Date()

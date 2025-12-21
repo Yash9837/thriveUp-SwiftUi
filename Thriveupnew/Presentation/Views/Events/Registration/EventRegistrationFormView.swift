@@ -2,10 +2,11 @@
 //  EventRegistrationFormView.swift
 //  ThriveUp
 //
-//  User registration form for events with ticket generation
+//  "Quirky & Lively" Premium Redesign - CreateEventView Style
 //
 
 import SwiftUI
+import CoreImage.CIFilterBuiltins
 
 struct EventRegistrationFormView: View {
     @Environment(\.dismiss) var dismiss
@@ -14,7 +15,7 @@ struct EventRegistrationFormView: View {
     
     let event: EventModel
     
-    // Form fields - pre-filled from user profile where available
+    // Form fields
     @State private var fullName: String = ""
     @State private var collegeEmailID: String = ""
     @State private var personalEmailID: String = ""
@@ -29,13 +30,18 @@ struct EventRegistrationFormView: View {
     @State private var faNumber: String = ""
     @State private var notes: String = ""
     
+    // Year of Study Picker
+    @State private var isYearExpanded = false
+    let yearOptions = ["1st Year", "2nd Year", "3rd Year", "4th Year", "5th Year", "Alumni"]
+    
+    // UI State
     @State private var isSubmitting = false
     @State private var showQRCodePopup = false
     @State private var showErrorAlert = false
     @State private var errorMessage = ""
     @State private var generatedTicketId: String?
     @State private var generatedQRCode: String?
-    @State private var registrationComplete = false
+    @State private var animateEntry = false
     
     var isFormValid: Bool {
         !fullName.isEmpty && 
@@ -47,270 +53,484 @@ struct EventRegistrationFormView: View {
     }
     
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 24) {
-                    // Event Info Card
-                    eventInfoCard
-                    
-                    // Registration Form
-                    VStack(alignment: .leading, spacing: 20) {
-                        Text("Registration Details")
-                            .font(.title2)
-                            .fontWeight(.bold)
+        ZStack {
+            // MARK: - Background
+            Color(uiColor: .systemGroupedBackground)
+                .ignoresSafeArea()
+            
+            VStack(spacing: 0) {
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 32) {
                         
-                        // Full Name
-                        FormField(title: "Full Name *", text: $fullName, placeholder: "Enter your full name")
-                            .autocapitalization(.words)
+                        // 1. HEADER (CreateEventView Style)
+                        headerSection
+                            .offset(y: animateEntry ? 0 : -20)
+                            .opacity(animateEntry ? 1 : 0)
                         
-                        // College Email
-                        FormField(title: "College Email ID *", text: $collegeEmailID, placeholder: "student@college.edu")
-                            .keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .disabled(true) // Pre-filled from user profile
-                            .opacity(0.7)
+                        // 2. EVENT HERO CARD
+                        eventHeroCard
+                            .offset(y: animateEntry ? 0 : 20)
+                            .opacity(animateEntry ? 1 : 0)
                         
-                        // Personal Email
-                        FormField(title: "Personal Email ID", text: $personalEmailID, placeholder: "personal@example.com")
-                            .keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                        // 3. YOUR NAME (Big Title Style)
+                        nameSection
+                            .offset(y: animateEntry ? 0 : 30)
+                            .opacity(animateEntry ? 1 : 0)
                         
-                        // Contact Number
-                        FormField(title: "Contact Number *", text: $contactNumber, placeholder: "10-digit mobile number")
-                            .keyboardType(.phonePad)
+                        // 4. CONTACT DETAILS (White Card)
+                        contactSection
+                            .offset(y: animateEntry ? 0 : 40)
+                            .opacity(animateEntry ? 1 : 0)
                         
-                        // Registration Number
-                        FormField(title: "Registration No. *", text: $registrationNo, placeholder: "Enter your registration number")
-                            .autocapitalization(.allCharacters)
+                        // 5. YEAR (Expanding Black Card)
+                        yearSection
+                            .offset(y: animateEntry ? 0 : 50)
+                            .opacity(animateEntry ? 1 : 0)
                         
-                        // Course
-                        FormField(title: "Course", text: $course, placeholder: "B.Tech, M.Tech, etc.")
+                        // 6. ACADEMIC INFO (White Card)
+                        academicSection
+                            .offset(y: animateEntry ? 0 : 60)
+                            .opacity(animateEntry ? 1 : 0)
                         
-                        // Department
-                        FormField(title: "Department *", text: $department, placeholder: "C.Tech, CSE, etc.")
+                        // 7. NOTES (Optional)
+                        notesSection
+                            .offset(y: animateEntry ? 0 : 70)
+                            .opacity(animateEntry ? 1 : 0)
                         
-                        // Section
-                        FormField(title: "Section", text: $section, placeholder: "M2, A1, etc.")
-                        
-                        // Specialization
-                        FormField(title: "Specialization", text: $specialization, placeholder: "Core, AI/ML, etc.")
-                        
-                        // Year of Study
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Year of Study *")
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
-                            
-                            Picker("Year of Study", selection: $yearOfStudy) {
-                                Text("Select Year").tag("")
-                                Text("First").tag("First")
-                                Text("Second").tag("Second")
-                                Text("Third").tag("Third")
-                                Text("Fourth").tag("Fourth")
-                                Text("Fifth").tag("Fifth")
-                            }
-                            .pickerStyle(MenuPickerStyle())
-                            .padding()
-                            .background(Color(.systemGray6))
-                            .cornerRadius(8)
-                        }
-                        
-                        // Faculty Advisor
-                        FormField(title: "Faculty Advisor", text: $facultyAdvisor, placeholder: "Advisor name")
-                        
-                        // FA Number
-                        FormField(title: "FA Number", text: $faNumber, placeholder: "Faculty advisor contact")
-                            .keyboardType(.phonePad)
-                        
-                        // Notes (Optional)
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Additional Notes (Optional)")
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
-                            
-                            TextEditor(text: $notes)
-                                .frame(height: 100)
-                                .padding(8)
-                                .background(Color(.systemGray6))
-                                .cornerRadius(8)
-                        }
+                        // 8. REGISTER BUTTON
+                        registerButton
+                            .offset(y: animateEntry ? 0 : 80)
+                            .opacity(animateEntry ? 1 : 0)
+                            .padding(.bottom, 60)
                     }
-                    .padding()
-                    .background(Color(.systemBackground))
-                    .cornerRadius(12)
-                    .shadow(color: Color.black.opacity(0.05), radius: 5, x: 0, y: 2)
-                    
-                    // Terms & Conditions
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(alignment: .top, spacing: 8) {
-                            Image(systemName: "info.circle.fill")
-                                .foregroundColor(.blue)
-                            
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Registration Policy")
-                                    .font(.subheadline)
-                                    .fontWeight(.semibold)
-                                
-                                Text("• Your registration is subject to organizer approval\n• You'll receive a ticket with QR code upon confirmation\n• Cancellations must be made 24 hours before the event")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-                    }
-                    .padding()
-                    .background(Color.blue.opacity(0.1))
-                    .cornerRadius(12)
-                    
-                    // Register Button
-                    Button(action: submitRegistration) {
-                        HStack {
-                            if isSubmitting {
-                                ProgressView()
-                                    .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                            } else {
-                                Image(systemName: "ticket.fill")
-                                Text("Register for Event")
-                                    .fontWeight(.semibold)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(isFormValid && !isSubmitting ? Color.brandPrimary : Color.gray)
-                        .foregroundColor(.white)
-                        .cornerRadius(12)
-                    }
-                    .disabled(!isFormValid || isSubmitting)
-                }
-                .padding()
-            }
-            .navigationTitle("Event Registration")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Cancel") {
-                        dismiss()
-                    }
+                    .padding(.top, 20)
                 }
             }
-            .alert("Registration Failed", isPresented: $showErrorAlert) {
-                Button("OK", role: .cancel) { }
-            } message: {
-                Text(errorMessage)
-            }
-            .fullScreenCover(isPresented: $showQRCodePopup) {
-                RegistrationSuccessView(
-                    qrCode: generatedQRCode ?? "",
-                    ticketNumber: generatedTicketId ?? "",
-                    eventTitle: event.title,
-                    onDismiss: {
-                        registrationComplete = true
-                        dismiss()
-                    }
-                )
-                .interactiveDismissDisabled(true)
-            }
-            .onChange(of: registrationComplete) { _, isComplete in
-                if isComplete {
-                    dismiss()
-                }
+            
+            // MARK: - Success Popup
+            if showQRCodePopup {
+                successPopup
             }
         }
         .onAppear {
-            // Pre-fill with user data if available
-            if let user = authViewModel.currentUser {
-                fullName = user.name
-                collegeEmailID = user.email // Primary email from user account
-                personalEmailID = user.email // Can be edited if different
-                contactNumber = user.phoneNumber ?? ""
-                course = user.course ?? ""
-                department = user.department ?? ""
-                specialization = user.specialization ?? ""
-                yearOfStudy = user.yearOfStudy ?? ""
+            prefillFromUserProfile()
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) {
+                animateEntry = true
             }
+        }
+        .alert("Registration Failed", isPresented: $showErrorAlert) {
+            Button("OK") {}
+        } message: {
+            Text(errorMessage)
         }
     }
     
-    // MARK: - Event Info Card
+    // MARK: - Header Section (CreateEventView Style)
     
-    private var eventInfoCard: some View {
-        VStack(spacing: 12) {
-            AsyncImage(url: URL(string: event.imageName)) { phase in
-                switch phase {
-                case .success(let image):
-                    image
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                        .frame(height: 150)
-                        .clipped()
-                case .failure, .empty:
-                    Rectangle()
-                        .fill(Color(.systemGray5))
-                        .frame(height: 150)
-                        .overlay(
-                            Image(systemName: "photo")
-                                .foregroundColor(.secondary)
-                                .font(.largeTitle)
-                        )
-                @unknown default:
-                    EmptyView()
-                }
+    private var headerSection: some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: -5) {
+                Text("Event")
+                    .font(.system(size: 20, weight: .black))
+                    .foregroundStyle(.secondary)
+                    .tracking(2)
+                    .opacity(0.8)
+                Text("Registration")
+                    .font(.system(size: 42, weight: .black))
+                    .foregroundStyle(
+                        LinearGradient(colors: [.primary, .primary.opacity(0.8)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    )
             }
-            .cornerRadius(12)
+            Spacer()
             
-            VStack(alignment: .leading, spacing: 8) {
-                Text(event.title)
-                    .font(.title2)
-                    .fontWeight(.bold)
-                
-                Label(event.date, systemImage: "calendar")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                
-                Label(event.location, systemImage: "mappin.circle.fill")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                
-                HStack(spacing: 16) {
-                    Label("\(event.attendanceCount) attending", systemImage: "person.2.fill")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                    
-                    Text(event.category)
-                        .font(.caption)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(Color.brandPrimary.opacity(0.2))
-                        .foregroundColor(.brandPrimary)
-                        .cornerRadius(8)
+            // Close Button (Red Capsule)
+            Button {
+                let generator = UIImpactFeedbackGenerator(style: .medium)
+                generator.impactOccurred()
+                dismiss()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 14, weight: .bold))
+                    Text("CLOSE")
+                        .font(.system(size: 14, weight: .heavy))
                 }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(Color.red)
+                .clipShape(Capsule())
+                .shadow(color: .red.opacity(0.4), radius: 8, x: 0, y: 4)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding()
-        .background(Color(.systemBackground))
-        .cornerRadius(12)
-        .shadow(color: Color.black.opacity(0.05), radius: 5, x: 0, y: 2)
+        .padding(.horizontal, 20)
+        .padding(.top, 20)
     }
     
-    // MARK: - Submit Registration
+    // MARK: - Event Hero Card
+    
+    private var eventHeroCard: some View {
+        HStack(spacing: 16) {
+            AsyncImage(url: URL(string: event.imageName)) { image in
+                image.resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: 80, height: 80)
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+            } placeholder: {
+                RoundedRectangle(cornerRadius: 20)
+                    .fill(Color.gray.opacity(0.1))
+                    .frame(width: 80, height: 80)
+            }
+            
+            VStack(alignment: .leading, spacing: 6) {
+                Text(event.title)
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                
+                HStack(spacing: 12) {
+                    Label(event.date, systemImage: "calendar")
+                    Label(event.time, systemImage: "clock")
+                }
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.secondary)
+            }
+            
+            Spacer()
+        }
+        .padding(20)
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 28))
+        .shadow(color: Color.black.opacity(0.05), radius: 15, x: 0, y: 8)
+        .padding(.horizontal, 20)
+    }
+    
+    // MARK: - Name Section (Big Title Style)
+    
+    private var nameSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TextField("Your Full Name", text: $fullName)
+                .font(.system(size: 36, weight: .black))
+                .kerning(-1)
+                .submitLabel(.next)
+                .tint(.primary)
+                .autocapitalization(.words)
+            
+            Rectangle()
+                .fill(fullName.isEmpty ? Color.gray.opacity(0.2) : Color.orange)
+                .frame(height: 4)
+        }
+        .padding(.horizontal, 28)
+    }
+    
+    // MARK: - Contact Section (White Card)
+    
+    private var contactSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("CONTACT")
+                .font(.caption).fontWeight(.black).foregroundStyle(.secondary).tracking(1)
+                .padding(.leading, 8)
+            
+            VStack(spacing: 16) {
+                FormInputRow(icon: "phone.fill", title: "Phone", text: $contactNumber, placeholder: "10-digit number", keyboardType: .phonePad)
+                
+                Divider().padding(.horizontal)
+                
+                FormInputRow(icon: "envelope.fill", title: "College Email", text: $collegeEmailID, placeholder: "student@college.edu", isDisabled: true)
+                
+                Divider().padding(.horizontal)
+                
+                FormInputRow(icon: "envelope", title: "Personal Email", text: $personalEmailID, placeholder: "Optional")
+            }
+            .padding(20)
+            .background(Color.white)
+            .clipShape(RoundedRectangle(cornerRadius: 24))
+            .shadow(color: Color.black.opacity(0.03), radius: 10, x: 0, y: 5)
+        }
+        .padding(.horizontal, 20)
+    }
+    
+    // MARK: - Year Section (Expanding Black Card)
+    
+    private var yearSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("YEAR OF STUDY")
+                .font(.caption).fontWeight(.black).foregroundStyle(.secondary).tracking(1)
+                .padding(.horizontal, 24)
+            
+            VStack(alignment: .leading, spacing: 0) {
+                // Header (Click to Toggle)
+                Button {
+                    let generator = UIImpactFeedbackGenerator(style: .medium)
+                    generator.impactOccurred()
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
+                        isYearExpanded.toggle()
+                    }
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("SELECTED")
+                                .font(.system(size: 10, weight: .heavy))
+                                .tracking(1)
+                                .foregroundStyle(.white.opacity(0.6))
+                            
+                            Text(yearOfStudy.isEmpty ? "TAP TO SELECT" : yearOfStudy.uppercased())
+                                .font(.system(size: 20, weight: .black))
+                                .foregroundStyle(.white)
+                        }
+                        
+                        Spacer()
+                        
+                        Image(systemName: "chevron.down.circle.fill")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundStyle(.white)
+                            .rotationEffect(.degrees(isYearExpanded ? 180 : 0))
+                    }
+                    .padding(24)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PlainButtonStyle())
+                
+                // Expanded Options
+                if isYearExpanded {
+                    VStack(spacing: 0) {
+                        Divider().background(Color.white.opacity(0.15)).padding(.horizontal, 20)
+                        
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(yearOptions, id: \.self) { year in
+                                Button {
+                                    let generator = UIImpactFeedbackGenerator(style: .light)
+                                    generator.impactOccurred()
+                                    yearOfStudy = year
+                                    withAnimation { isYearExpanded = false }
+                                } label: {
+                                    HStack {
+                                        Text(year)
+                                            .font(.system(size: 16, weight: .medium))
+                                            .foregroundStyle(yearOfStudy == year ? .white : .white.opacity(0.7))
+                                        Spacer()
+                                        if yearOfStudy == year {
+                                            Image(systemName: "checkmark")
+                                                .foregroundStyle(Color.green)
+                                        }
+                                    }
+                                    .padding(.vertical, 12)
+                                    .padding(.horizontal, 24)
+                                }
+                            }
+                        }
+                        .padding(.vertical, 8)
+                    }
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+            }
+            .background(
+                LinearGradient(colors: [Color(white: 0.15), .black], startPoint: .topLeading, endPoint: .bottomTrailing)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 24))
+            .shadow(color: Color.black.opacity(0.15), radius: 10, x: 0, y: 5)
+        }
+        .padding(.horizontal, 20)
+    }
+    
+    // MARK: - Academic Section (White Card)
+    
+    private var academicSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("ACADEMIC INFO")
+                .font(.caption).fontWeight(.black).foregroundStyle(.secondary).tracking(1)
+                .padding(.leading, 8)
+            
+            VStack(spacing: 16) {
+                FormInputRow(icon: "number", title: "Reg. No.", text: $registrationNo, placeholder: "RA2211...")
+                
+                Divider().padding(.horizontal)
+                
+                HStack(spacing: 12) {
+                    FormInputRowCompact(title: "Dept", text: $department, placeholder: "CSE")
+                    FormInputRowCompact(title: "Course", text: $course, placeholder: "B.Tech")
+                }
+                
+                Divider().padding(.horizontal)
+                
+                HStack(spacing: 12) {
+                    FormInputRowCompact(title: "Section", text: $section, placeholder: "A1")
+                    FormInputRowCompact(title: "Spec.", text: $specialization, placeholder: "AI/ML")
+                }
+                
+                Divider().padding(.horizontal)
+                
+                FormInputRow(icon: "person.bust", title: "Faculty Advisor", text: $facultyAdvisor, placeholder: "Optional")
+            }
+            .padding(20)
+            .background(Color.white)
+            .clipShape(RoundedRectangle(cornerRadius: 24))
+            .shadow(color: Color.black.opacity(0.03), radius: 10, x: 0, y: 5)
+        }
+        .padding(.horizontal, 20)
+    }
+    
+    // MARK: - Notes Section
+    
+    private var notesSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("NOTES (OPTIONAL)")
+                .font(.caption).fontWeight(.black).foregroundStyle(.secondary).tracking(1)
+                .padding(.leading, 8)
+            
+            ZStack(alignment: .topLeading) {
+                if notes.isEmpty {
+                    Text("Any dietary restrictions, accessibility needs, or questions?")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(.gray.opacity(0.5))
+                        .padding(.top, 16)
+                        .padding(.leading, 20)
+                }
+                TextEditor(text: $notes)
+                    .font(.system(size: 16, weight: .medium))
+                    .frame(minHeight: 100)
+                    .scrollContentBackground(.hidden)
+                    .padding(12)
+            }
+            .background(Color.white)
+            .clipShape(RoundedRectangle(cornerRadius: 24))
+            .shadow(color: Color.black.opacity(0.03), radius: 10, x: 0, y: 5)
+        }
+        .padding(.horizontal, 20)
+    }
+    
+    // MARK: - Register Button
+    
+    private var registerButton: some View {
+        Button {
+            let generator = UIImpactFeedbackGenerator(style: .heavy)
+            generator.impactOccurred()
+            submitRegistration()
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("SUBMIT")
+                        .font(.system(size: 12, weight: .heavy))
+                        .tracking(1)
+                        .foregroundStyle(.white.opacity(0.6))
+                    
+                    Text("Register Now")
+                        .font(.system(size: 22, weight: .black))
+                        .foregroundStyle(.white)
+                }
+                
+                Spacer()
+                
+                if isSubmitting {
+                    ProgressView().tint(.white)
+                } else {
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(.black)
+                        .frame(width: 44, height: 44)
+                        .background(Color.white)
+                        .clipShape(Circle())
+                }
+            }
+            .padding(24)
+            .background(
+                Group {
+                    if isFormValid {
+                        LinearGradient(colors: [.orange, .orange.opacity(0.9)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    } else {
+                        Color.gray.opacity(0.5)
+                    }
+                }
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 28))
+            .shadow(color: isFormValid ? Color.orange.opacity(0.3) : Color.clear, radius: 15, x: 0, y: 8)
+        }
+        .disabled(!isFormValid || isSubmitting)
+        .padding(.horizontal, 20)
+    }
+    
+    // MARK: - Success Popup
+    
+    private var successPopup: some View {
+        ZStack {
+            Color.black.opacity(0.6).ignoresSafeArea()
+                .onTapGesture { }
+            
+            VStack(spacing: 24) {
+                // QR Code
+                if let qrCode = generatedQRCode, let qrImage = generateQRCodeImage(from: qrCode) {
+                    Image(uiImage: qrImage)
+                        .interpolation(.none)
+                        .resizable()
+                        .frame(width: 180, height: 180)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .padding(16)
+                        .background(Color.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 24))
+                }
+                
+                VStack(spacing: 8) {
+                    Text("🎉 You're In!")
+                        .font(.system(size: 28, weight: .black))
+                    
+                    if let ticketId = generatedTicketId {
+                        Text("Ticket: \(ticketId)")
+                            .font(.system(size: 14, weight: .medium, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+                    
+                    Text("Show this QR code at the event entrance")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                
+                Button {
+                    showQRCodePopup = false
+                    dismiss()
+                } label: {
+                    Text("Done")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color.orange)
+                        .clipShape(Capsule())
+                }
+            }
+            .padding(32)
+            .background(Color(uiColor: .systemBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 32))
+            .shadow(radius: 30)
+            .padding(32)
+        }
+        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+    }
+    
+    // MARK: - Helpers
+    
+    private func prefillFromUserProfile() {
+        if let user = authViewModel.currentUser {
+            fullName = user.name
+            collegeEmailID = user.email
+            contactNumber = user.phoneNumber ?? ""
+            course = user.course ?? ""
+            department = user.department ?? ""
+            yearOfStudy = user.yearOfStudy ?? ""
+            specialization = user.specialization ?? ""
+        }
+    }
     
     private func submitRegistration() {
         guard let userId = authViewModel.currentUser?.id else { return }
-        
         isSubmitting = true
         
         Task {
             do {
-                // Generate ticket ID
                 let ticketId = "TKT-\(UUID().uuidString.prefix(8).uppercased())"
-                
-                // Generate QR code data (registration ID)
                 let registrationId = UUID().uuidString
                 let qrCodeString = generateQRCode(from: registrationId)
                 
-                // Create comprehensive registration with all fields
                 let registration = RegistrationModel(
                     id: registrationId,
                     eventId: event.id,
@@ -329,28 +549,22 @@ struct EventRegistrationFormView: View {
                     yearOfStudy: yearOfStudy,
                     qrCode: qrCodeString,
                     timestamp: Date(),
-                    status: "pending", // Starts as pending, organizer can confirm
+                    status: "pending",
                     ticketNumber: ticketId,
                     notes: notes.isEmpty ? nil : notes
                 )
                 
-                print("📝 Creating registration with data: \\(registration.toFirestore())")
-                
-                // Save to Firestore
                 let _ = try await registrationRepository.createRegistration(registration)
-                
-                // Increment event attendance
                 try await registrationRepository.incrementEventAttendance(eventId: event.id)
                 
                 await MainActor.run {
                     generatedTicketId = ticketId
                     generatedQRCode = qrCodeString
                     isSubmitting = false
-                    showQRCodePopup = true
+                    withAnimation { showQRCodePopup = true }
                 }
                 
             } catch {
-                print("❌ Registration failed: \\(error.localizedDescription)")
                 await MainActor.run {
                     errorMessage = error.localizedDescription
                     isSubmitting = false
@@ -360,56 +574,90 @@ struct EventRegistrationFormView: View {
         }
     }
     
-    // MARK: - QR Code Generation
-    
     private func generateQRCode(from string: String) -> String {
+        return string
+    }
+    
+    private func generateQRCodeImage(from string: String) -> UIImage? {
         let data = string.data(using: .utf8)!
-        
-        guard let qrFilter = CIFilter(name: "CIQRCodeGenerator") else {
-            return ""
-        }
-        
+        guard let qrFilter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
         qrFilter.setValue(data, forKey: "inputMessage")
         qrFilter.setValue("H", forKey: "inputCorrectionLevel")
-        
-        guard let qrImage = qrFilter.outputImage else {
-            return ""
-        }
+        guard let output = qrFilter.outputImage else { return nil }
         
         let transform = CGAffineTransform(scaleX: 10, y: 10)
-        let scaledImage = qrImage.transformed(by: transform)
-        
+        let scaled = output.transformed(by: transform)
         let context = CIContext()
-        guard let cgImage = context.createCGImage(scaledImage, from: scaledImage.extent) else {
-            return ""
+        if let cgImage = context.createCGImage(scaled, from: scaled.extent) {
+            return UIImage(cgImage: cgImage)
         }
-        
-        let uiImage = UIImage(cgImage: cgImage)
-        guard let pngData = uiImage.pngData() else {
-            return ""
-        }
-        
-        return pngData.base64EncodedString()
+        return nil
     }
 }
 
-// MARK: - Form Field Helper Component
+// MARK: - Form Input Components
 
-struct FormField: View {
+struct FormInputRow: View {
+    let icon: String
+    let title: String
+    @Binding var text: String
+    let placeholder: String
+    var keyboardType: UIKeyboardType = .default
+    var isDisabled: Bool = false
+    
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 16))
+                .foregroundStyle(.orange)
+                .frame(width: 24)
+            
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title.uppercased())
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.secondary)
+                
+                TextField(placeholder, text: $text)
+                    .font(.system(size: 16, weight: .medium))
+                    .keyboardType(keyboardType)
+                    .disabled(isDisabled)
+                    .opacity(isDisabled ? 0.6 : 1)
+            }
+        }
+    }
+}
+
+struct FormInputRowCompact: View {
     let title: String
     @Binding var text: String
     let placeholder: String
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.subheadline)
-                .foregroundColor(.secondary)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title.uppercased())
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.secondary)
             
             TextField(placeholder, text: $text)
-                .textFieldStyle(RoundedBorderTextFieldStyle())
+                .font(.system(size: 16, weight: .medium))
         }
+        .frame(maxWidth: .infinity)
     }
 }
 
-
+#Preview {
+    EventRegistrationFormView(
+        event: EventModel(
+            eventId: "1",
+            title: "SwiftUI Workshop 2025",
+            category: "Technology",
+            attendanceCount: 45,
+            organizerName: "Tech Events",
+            date: "Dec 25, 2025",
+            time: "10:00 AM",
+            location: "Tech Hub",
+            imageName: "event1"
+        )
+    )
+    .environmentObject(AuthViewModel())
+}

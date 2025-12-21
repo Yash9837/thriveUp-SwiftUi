@@ -123,6 +123,18 @@ class UserRepository: ObservableObject {
         ])
     }
     
+    func uploadClubPhoto(userId: String, imageData: Data) async throws -> String {
+        let storageRef = storage.reference().child("club_images/\(userId).jpg")
+        
+        let metadata = StorageMetadata()
+        metadata.contentType = "image/jpeg"
+        
+        _ = try await storageRef.putDataAsync(imageData, metadata: metadata)
+        let downloadURL = try await storageRef.downloadURL()
+        
+        return downloadURL.absoluteString
+    }
+    
     // MARK: - Search & Discovery
     
     func searchUsers(query: String, limit: Int = 20) async throws -> [UserModel] {

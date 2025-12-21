@@ -7,6 +7,18 @@
 
 import SwiftUI
 
+//
+//  SwipeableEventCard.swift
+//  ThriveUp
+//
+//  Created on 12/18/25.
+//
+
+import SwiftUI
+import MapKit
+import FirebaseCore
+import FirebaseFirestore
+
 struct SwipeableEventCard: View {
     let event: EventModel
     let onSwipeRight: () -> Void  // Bookmark
@@ -17,10 +29,12 @@ struct SwipeableEventCard: View {
     @State private var rotation: Double = 0
     @State private var isFlipped = false
     @State private var rotationAngle: Double = 0
+    @State private var organizerPhotoURL: String?
     
     private let swipeThreshold: CGFloat = 120
     private let cardWidth = UIScreen.main.bounds.width - 40
-    private let cardHeight = UIScreen.main.bounds.height * 0.65
+    // Slightly taller for a more "poster" look
+    private let cardHeight = UIScreen.main.bounds.height * 0.68
     
     var body: some View {
         ZStack {
@@ -41,7 +55,7 @@ struct SwipeableEventCard: View {
             DragGesture()
                 .onChanged { gesture in
                     offset = gesture.translation
-                    rotation = Double(gesture.translation.width / 15)
+                    rotation = Double(gesture.translation.width / 20)
                 }
                 .onEnded { gesture in
                     handleSwipeEnd(gesture: gesture)
@@ -50,228 +64,379 @@ struct SwipeableEventCard: View {
         .onTapGesture {
             flipCard()
         }
+        // Deep Premium Shadow
+        .shadow(color: Color.black.opacity(0.2), radius: 20, x: 0, y: 12)
+        .task {
+            await fetchOrganizerPhoto()
+        }
     }
     
     // MARK: - Card Front (Image)
     
     private var cardFront: some View {
-        ZStack {
+        ZStack(alignment: .bottom) {
             // Background Image
-            AsyncImage(url: URL(string: event.imageName)) { phase in
-                switch phase {
-                case .success(let image):
-                    image
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                        .frame(width: cardWidth, height: cardHeight)
-                        .clipped()
-                case .failure, .empty:
-                    gradientPlaceholder
-                @unknown default:
-                    gradientPlaceholder
-                }
+            CachedAsyncImage(url: URL(string: event.imageName)) { image in
+                image
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: cardWidth, height: cardHeight)
+                    .clipped()
+            } placeholder: {
+                gradientPlaceholder
             }
+            .background(Color.black)
             
-            // Gradient Overlay
+            // Gradient Overlay (Cinema style)
             LinearGradient(
-                gradient: Gradient(colors: [.clear, .clear, .black.opacity(0.9)]),
-                startPoint: .top,
-                endPoint: .bottom
+                colors: [
+                    .black.opacity(0.85),
+                    .black.opacity(0.4),
+                    .clear
+                ],
+                startPoint: .bottom,
+                endPoint: .top
             )
+            .frame(height: cardHeight * 0.5)
             
             // Swipe Indicators
             swipeIndicators
             
-            // Content Overlay
-            VStack(alignment: .leading, spacing: 0) {
+            // Content
+            VStack(alignment: .leading, spacing: 12) {
+                // Top Tags
+                HStack {
+                    Text(event.category.uppercased())
+                        .font(.system(size: 11, weight: .black))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.white)
+                        .clipShape(Capsule())
+                    
+                    Spacer()
+                    
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.turn.up.right")
+                        Text("FLIP")
+                    }
+                    .font(.system(size: 10, weight: .black))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(.ultraThinMaterial)
+                    .clipShape(Capsule())
+                }
+                
                 Spacer()
                 
-                // Event Info
-                VStack(alignment: .leading, spacing: 12) {
-                    // Category Badge
-                    Text(event.category)
-                        .font(.caption)
-                        .fontWeight(.bold)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .background(Color.brandPrimary)
-                        .foregroundColor(.white)
-                        .cornerRadius(20)
-                    
-                    // Title
-                    Text(event.title)
-                        .font(.system(size: 28, weight: .bold))
-                        .foregroundColor(.white)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.8)
-                    
-                    // Location
-                    HStack(spacing: 6) {
-                        Image(systemName: "location.fill")
-                            .font(.subheadline)
-                        Text(event.location)
-                            .font(.subheadline)
-                            .lineLimit(1)
-                    }
-                    .foregroundColor(.white.opacity(0.95))
-                    
-                    // Date & Time
+                // Title
+                Text(event.title)
+                    .font(.system(size: 34, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                    .shadow(color: .black.opacity(0.5), radius: 2, x: 0, y: 1)
+                
+                // Meta
+                HStack(spacing: 12) {
                     HStack(spacing: 6) {
                         Image(systemName: "calendar")
-                            .font(.subheadline)
-                        Text("\(event.date) • \(event.time)")
-                            .font(.subheadline)
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(.orange)
+                        Text(event.date)
                     }
-                    .foregroundColor(.white.opacity(0.95))
                     
-                    // Tap to flip hint
-                    HStack {
-                        Spacer()
-                        HStack(spacing: 6) {
-                            Image(systemName: "arrow.triangle.2.circlepath")
-                                .font(.caption2)
-                            Text("Tap to see details")
-                                .font(.caption2)
-                        }
-                        .foregroundColor(.white.opacity(0.7))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Color.white.opacity(0.15))
-                        .cornerRadius(12)
+                    Circle().fill(.white.opacity(0.3)).frame(width: 4, height: 4)
+                    
+                    HStack(spacing: 6) {
+                        Image(systemName: "mappin.circle.fill")
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(.blue)
+                        Text(event.location)
+                            .lineLimit(1)
                     }
                 }
-                .padding(24)
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(.white.opacity(0.95))
             }
+            .padding(24)
         }
-        .background(Color(.systemGray6))
-        .cornerRadius(20)
-        .shadow(color: .black.opacity(0.3), radius: 15, x: 0, y: 8)
+        .frame(width: cardWidth, height: cardHeight)
+        .background(Color(uiColor: .systemGray6))
+        .clipShape(RoundedRectangle(cornerRadius: 36))
     }
     
-    // MARK: - Card Back (Details)
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+    // MARK: - Card Back (Clean White Bento)
+    // Concept: Replicating the "White Card" aesthetic from EventDetailView.
+    // Key Elements: White Background, Heavy Shadow, Pill Headers.
     
     private var cardBack: some View {
         ZStack {
-            // Background
-            LinearGradient(
-                gradient: Gradient(colors: [Color.brandPrimary.opacity(0.1), Color.brandSecondary.opacity(0.1)]),
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+            Color(uiColor: .systemGroupedBackground) // Gray canvas for white cards to pop
             
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    // Header
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(event.category)
-                            .font(.caption)
-                            .fontWeight(.bold)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(Color.brandPrimary)
-                            .foregroundColor(.white)
-                            .cornerRadius(15)
+            VStack(spacing: 0) {
+                // MARK: - 1. Compact Hero (Top)
+                ZStack(alignment: .bottomLeading) {
+                    GeometryReader { geo in
+                        CachedAsyncImage(url: URL(string: event.imageName)) { image in
+                            image.resizable()
+                                .aspectRatio(contentMode: .fill)
+                                .frame(width: geo.size.width, height: geo.size.height)
+                                .clipped()
+                        } placeholder: {
+                            Color.gray.opacity(0.3)
+                        }
+                    }
+                    
+                    // Gradient
+                    LinearGradient(
+                        colors: [.black.opacity(0.7), .transparent],
+                        startPoint: .bottom,
+                        endPoint: .top
+                    )
+                    
+                    // Title Overlay
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(event.category.uppercased())
+                            .font(.system(size: 10, weight: .black))
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.white)
+                            .clipShape(Capsule())
                         
                         Text(event.title)
-                            .font(.title2)
-                            .fontWeight(.bold)
-                            .foregroundColor(.primary)
+                            .font(.system(size: 24, weight: .black))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                            .shadow(color: .black.opacity(0.3), radius: 5, x: 0, y: 2)
                     }
-                    
-                    // Event Details
-                    VStack(alignment: .leading, spacing: 14) {
-                        SwipeCardDetailRow(icon: "calendar", title: "Date", value: event.date)
-                        SwipeCardDetailRow(icon: "clock", title: "Time", value: event.time)
-                        SwipeCardDetailRow(icon: "location.fill", title: "Location", value: event.location)
-                        SwipeCardDetailRow(icon: "person.fill", title: "Organizer", value: event.organizerName)
+                    .padding(20)
+                }
+                .frame(height: 200)
+                
+                // MARK: - 2. Scrollable White Cards
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 16) {
                         
-                        if !event.tags.isEmpty {
-                            VStack(alignment: .leading, spacing: 8) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: "tag.fill")
-                                        .font(.caption)
-                                        .foregroundColor(.brandPrimary)
-                                    Text("Tags")
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
+                        // 1. Date & Time (New Style)
+                        EventScheduleRow(date: event.date, time: event.time)
+                        
+                        // 2. Organizer Card
+                        VStack(alignment: .leading, spacing: 16) {
+                            headerPill(text: "ORGANIZER")
+                            
+                            HStack(spacing: 16) {
+                                // Host Icon / Photo
+                                if let photoURL = organizerPhotoURL, let url = URL(string: photoURL) {
+                                    CachedAsyncImage(url: url) { image in
+                                        image.resizable()
+                                            .scaledToFill()
+                                            .frame(width: 40, height: 40)
+                                            .clipShape(Circle())
+                                            .overlay(Circle().stroke(Color.purple.opacity(0.3), lineWidth: 1))
+                                    } placeholder: {
+                                        iconBlock(icon: "person.fill", color: .purple)
+                                    }
+                                } else {
+                                    iconBlock(icon: "person.fill", color: .purple)
                                 }
                                 
-                                FlowLayout(spacing: 8) {
-                                    ForEach(event.tags, id: \.self) { tag in
-                                        Text("#\(tag)")
-                                            .font(.caption)
-                                            .padding(.horizontal, 10)
-                                            .padding(.vertical, 5)
-                                            .background(Color.brandPrimary.opacity(0.1))
-                                            .foregroundColor(.brandPrimary)
-                                            .cornerRadius(10)
-                                    }
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(event.organizerName)
+                                        .font(.system(size: 16, weight: .bold))
+                                        .foregroundStyle(.primary)
+                                    Text("Event Organizer")
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(.secondary)
                                 }
+                                Spacer()
                             }
                         }
-                    }
-                    
-                    // Description
-                    if let description = event.description, !description.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("About")
-                                .font(.headline)
-                                .foregroundColor(.primary)
+                        .padding(20)
+                        .background(Color.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 24))
+                        .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 5)
+                        
+// Card 2: Location
+                        VStack(alignment: .leading, spacing: 16) {
+                            headerPill(text: "LOCATION")
                             
-                            Text(description)
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
-                                .lineSpacing(4)
+                            HStack(spacing: 16) {
+                                iconBlock(icon: "mappin.and.ellipse", color: .blue)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(event.location)
+                                        .font(.system(size: 16, weight: .bold))
+                                        .foregroundStyle(.primary)
+                                        .lineLimit(2)
+                                    
+                                    if !event.locationDetails.isEmpty {
+                                        Text(event.locationDetails)
+                                            .font(.system(size: 14, weight: .medium))
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                    }
+                                }
+                                Spacer()
+                            }
+                            
+                            // Open in Maps Button
+                            if let lat = event.latitude, let lon = event.longitude {
+                                Button {
+                                    openInMaps(latitude: lat, longitude: lon)
+                                } label: {
+                                    HStack {
+                                        Image(systemName: "arrow.triangle.turn.up.right.circle.fill")
+                                        Text("Open in Maps")
+                                            .font(.system(size: 14, weight: .semibold))
+                                    }
+                                    .foregroundStyle(.orange)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 12)
+                                    .background(Color.orange.opacity(0.1))
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                                }
+                            } else {
+                                Text("Map unavailable")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.secondary)
+                                    .padding(.vertical, 8)
+                            }
                         }
-                    }
-                    
-                    // Tap to flip back
-                    HStack {
-                        Spacer()
-                        HStack(spacing: 6) {
-                            Image(systemName: "arrow.triangle.2.circlepath")
-                                .font(.caption2)
-                            Text("Tap to flip back")
-                                .font(.caption2)
+                        .padding(20)
+                        .background(Color.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 24))
+                        .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 5)
+                        
+                        // Card 3: About
+                        if let description = event.description {
+                            VStack(alignment: .leading, spacing: 16) {
+                                headerPill(text: "ABOUT")
+                                
+                                Text(description)
+                                    .font(.system(size: 15))
+                                    .foregroundStyle(.primary.opacity(0.8))
+                                    .lineSpacing(4)
+                            }
+                            .padding(20)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 24))
+                            .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 5)
                         }
-                        .foregroundColor(.brandPrimary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Color.brandPrimary.opacity(0.1))
-                        .cornerRadius(12)
+                        
+                        Spacer(minLength: 40)
                     }
+                    .padding(20)
                 }
-                .padding(24)
+                
+                }
+                
+                
+                // Spacer for floating button
+                Spacer().frame(height: 80)
             }
+        .overlay(alignment: .bottom) {
+             Button {
+                 flipCard()
+             } label: {
+                 HStack(spacing: 8) {
+                     Image(systemName: "arrow.uturn.backward")
+                         .font(.system(size: 14, weight: .bold))
+                     Text("Back to Cover")
+                         .font(.system(size: 14, weight: .bold))
+                 }
+                 .foregroundStyle(.white)
+                 .padding(.horizontal, 24)
+                 .padding(.vertical, 16)
+                 .background(Color.black)
+                 .clipShape(Capsule())
+                 .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
+             }
+             .padding(.bottom, 24)
         }
-        .background(Color(.systemBackground))
-        .cornerRadius(20)
-        .shadow(color: .black.opacity(0.3), radius: 15, x: 0, y: 8)
+        .frame(width: cardWidth, height: cardHeight)
+        .background(Color(uiColor: .systemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 36))
+    }
+    
+    // MARK: - Components
+    
+    private func headerPill(text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11, weight: .heavy))
+            .tracking(1)
+            .foregroundStyle(Color.black)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Color.black.opacity(0.1))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+    }
+    
+    private func iconBlock(icon: String, color: Color) -> some View {
+        Image(systemName: icon)
+            .font(.system(size: 16))
+            .foregroundStyle(color)
+            .frame(width: 36, height: 36)
+            .background(color.opacity(0.1))
+            .clipShape(Circle())
+    }
+    
+    // Helper: Transparent Color removed from here
+    
+    private func extractDateFull(from dateString: String) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        if let date = formatter.date(from: dateString) {
+            formatter.dateFormat = "MMM d, yyyy"
+            return formatter.string(from: date)
+        }
+        return dateString
     }
     
     // MARK: - Swipe Indicators
     
     private var swipeIndicators: some View {
-        Group {
-            if abs(offset.width) > 30 {
-                VStack {
-                    HStack {
-                        if offset.width < 0 {
-                            Spacer()
-                            SwipeLabel(text: "SKIP", color: .red, rotation: 15)
-                                .padding(.trailing, 40)
-                        } else {
-                            SwipeLabel(text: "SAVE", color: .green, rotation: -15)
-                                .padding(.leading, 40)
-                            Spacer()
-                        }
-                    }
-                    .padding(.top, 60)
-                    Spacer()
-                }
-                .opacity(min(abs(offset.width) / swipeThreshold, 1.0))
+        ZStack {
+            // LIKE (Right Swipe)
+            if offset.width > 0 {
+                DynamicFillingArrow(
+                    progress: min(offset.width / swipeThreshold, 1.0),
+                    color: .orange,
+                    icon: "arrow.turn.up.right",
+                    text: "Bookmarking"
+                )
+                .rotationEffect(.degrees(-10))
+                .padding(.leading, 60)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            
+            // NOPE (Left Swipe)
+            if offset.width < 0 {
+                DynamicFillingArrow(
+                    progress: min(abs(offset.width) / swipeThreshold, 1.0),
+                    color: .red,
+                    icon: "arrow.turn.up.left",
+                    text: "Passing"
+                )
+                .rotationEffect(.degrees(10))
+                .padding(.trailing, 60)
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
+        .animation(.interactiveSpring(), value: offset)
+        .frame(maxHeight: .infinity) // Vertically center
     }
     
     // MARK: - Helper Views
@@ -279,19 +444,14 @@ struct SwipeableEventCard: View {
     private var gradientPlaceholder: some View {
         Rectangle()
             .fill(LinearGradient(
-                gradient: Gradient(colors: [.brandPrimary, .brandSecondary]),
+                gradient: Gradient(colors: [.orange, .pink]),
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             ))
             .overlay(
-                VStack(spacing: 12) {
-                    Image(systemName: "calendar.badge.checkmark")
-                        .font(.system(size: 60))
-                        .foregroundColor(.white.opacity(0.5))
-                    Text(event.category)
-                        .font(.headline)
-                        .foregroundColor(.white.opacity(0.7))
-                }
+                Image(systemName: "music.note")
+                    .font(.largeTitle)
+                    .foregroundStyle(.white)
             )
     }
     
@@ -311,7 +471,7 @@ struct SwipeableEventCard: View {
             if gesture.translation.width > 0 {
                 // Swipe Right - Bookmark
                 withAnimation(.spring()) {
-                    offset = CGSize(width: 500, height: gesture.translation.height)
+                    offset = CGSize(width: 1000, height: gesture.translation.height)
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                     onSwipeRight()
@@ -319,7 +479,7 @@ struct SwipeableEventCard: View {
             } else {
                 // Swipe Left - Skip
                 withAnimation(.spring()) {
-                    offset = CGSize(width: -500, height: gesture.translation.height)
+                    offset = CGSize(width: -1000, height: gesture.translation.height)
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                     onSwipeLeft()
@@ -327,57 +487,89 @@ struct SwipeableEventCard: View {
             }
         } else {
             // Return to center
-            withAnimation(.spring()) {
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.6)) {
                 offset = .zero
                 rotation = 0
             }
         }
     }
-}
-
-// MARK: - Supporting Views
-
-struct SwipeLabel: View {
-    let text: String
-    let color: Color
-    let rotation: Double
     
-    var body: some View {
-        Text(text)
-            .font(.system(size: 40, weight: .heavy))
-            .foregroundColor(color)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 10)
-            .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(color, lineWidth: 5)
-            )
-            .rotationEffect(.degrees(rotation))
+    // MARK: - Map Helper
+    private func openInMaps(latitude: Double, longitude: Double) {
+        let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+        let placemark = MKPlacemark(coordinate: coordinate)
+        let mapItem = MKMapItem(placemark: placemark)
+        mapItem.name = event.location
+        mapItem.openInMaps(launchOptions: [
+            MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault
+        ])
     }
-}
-
-struct SwipeCardDetailRow: View {
-    let icon: String
-    let title: String
-    let value: String
     
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.subheadline)
-                .foregroundColor(.brandPrimary)
-                .frame(width: 20)
+    private func fetchOrganizerPhoto() async {
+        guard let organizerId = event.organizerId else { return }
+        
+        do {
+            let db = Firestore.firestore()
+            let doc = try await db.collection("users").document(organizerId).getDocument()
             
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                Text(value)
-                    .font(.subheadline)
-                    .foregroundColor(.primary)
+            if let data = doc.data(), let photoURL = data["profileImageURL"] as? String {
+                await MainActor.run {
+                    organizerPhotoURL = photoURL
+                }
             }
-            
-            Spacer()
+        } catch {
+            print("Error fetching organizer photo: \(error)")
         }
     }
 }
+
+struct DynamicFillingArrow: View {
+    let progress: CGFloat
+    let color: Color
+    let icon: String
+    let text: String
+    
+    var body: some View {
+        VStack(spacing: 8) {
+            // The Arrow
+            ZStack(alignment: .bottom) {
+                // 1. Background Outline (Empty State)
+                Image(systemName: icon)
+                    .font(.system(size: 80, weight: .black))
+                    .foregroundStyle(.white.opacity(0.3))
+                
+                // 2. Filled Foreground (Fills up)
+                Image(systemName: icon)
+                    .font(.system(size: 80, weight: .black))
+                    .foregroundStyle(color)
+                    .mask(
+                        GeometryReader { geo in
+                            Rectangle()
+                                .frame(height: geo.size.height * progress)
+                                .frame(maxHeight: .infinity, alignment: .bottom)
+                        }
+                    )
+            }
+            // Hand-drawn/Fluid feel adjustment
+            .scaleEffect(0.8 + (progress * 0.2)) // Pulse
+            
+            // Subtle Text
+            Text(text.uppercased())
+                .font(.system(size: 18, weight: .heavy, design: .rounded))
+                .tracking(1)
+                .foregroundStyle(.white)
+                // Text Outline / Shadow for visibility without a box
+                .shadow(color: .black.opacity(0.8), radius: 2, x: 0, y: 1)
+                .shadow(color: .black.opacity(0.5), radius: 10, x: 0, y: 4)
+        }
+        .padding(20)
+        .background(
+            Circle()
+                .fill(.black.opacity(0.2))
+                .blur(radius: 20)
+        )
+    }
+}
+
+
+

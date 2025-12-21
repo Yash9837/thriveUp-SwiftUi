@@ -2,240 +2,317 @@
 //  MyRegisteredEventsView.swift
 //  ThriveUp
 //
-//  View showing all events user has registered for with QR codes
+//  Created on 12/11/25.
 //
 
 import SwiftUI
+import CoreImage.CIFilterBuiltins
+
+// Helper struct to pair data
+struct EventRegistrationPair: Identifiable {
+    let id = UUID()
+    let event: EventModel
+    let registration: RegistrationModel
+}
 
 struct MyRegisteredEventsView: View {
-    @Environment(\.dismiss) var dismiss
     @EnvironmentObject var authViewModel: AuthViewModel
+    @Environment(\.dismiss) var dismiss
+    
+    // Repositories
     @StateObject private var registrationRepository = RegistrationRepository()
     @StateObject private var eventRepository = EventRepository()
     
-    @State private var registrations: [RegistrationModel] = []
-    @State private var events: [String: EventModel] = [:] // eventId -> EventModel
+    // Data State
+    @State private var registrationPairs: [EventRegistrationPair] = []
     @State private var isLoading = true
-    @State private var selectedRegistration: RegistrationModel?
-    @State private var selectedEvent: EventModel?
-    @State private var showDetails = false
+    
+    // Filter State
+    @State private var selectedFilter: TicketStatusFilter = .all
+    
+    enum TicketStatusFilter: String, CaseIterable {
+        case all = "All"
+        case pending = "Pending"
+        case confirmed = "Confirmed"
+        case cancelled = "Cancelled"
+    }
+    
+    var filteredPairs: [EventRegistrationPair] {
+        switch selectedFilter {
+        case .all:
+            return registrationPairs
+        case .pending:
+            return registrationPairs.filter { $0.registration.status == "pending" }
+        case .confirmed:
+            return registrationPairs.filter { $0.registration.status == "confirmed" }
+        case .cancelled:
+            return registrationPairs.filter { 
+                $0.registration.status == "cancelled" || $0.registration.status == "rejected" 
+            }
+        }
+    }
+    
+    // Navigation State
+    @State private var selectedPair: EventRegistrationPair?
+    
+    // Animation State
+    @State private var animateBlob = false
+    
+    // QR Code Context
+    private let context = CIContext()
+    private let filter = CIFilter.qrCodeGenerator()
     
     var body: some View {
-        NavigationStack {
-            ZStack {
-                if isLoading {
-                    VStack(spacing: 16) {
-                        ProgressView()
-                            .scaleEffect(1.5)
-                        Text("Loading your registrations...")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
+        ZStack {
+            // MARK: - Background
+            Color(uiColor: .systemGroupedBackground)
+                .ignoresSafeArea()
+            
+            // "District" Blob
+            GeometryReader { proxy in
+                Circle()
+                    .fill(Color.blue.opacity(0.1)) // Blue for Events
+                    .frame(width: 350, height: 350)
+                    .blur(radius: 90)
+                    .offset(x: -100, y: proxy.size.height - 250)
+                    .opacity(animateBlob ? 0.8 : 0.5)
+            }
+            .ignoresSafeArea()
+            
+            ScrollView {
+                VStack(spacing: 0) {
+                    // MARK: - 1. Professional Header
+                    HStack(alignment: .center) {
+                        Text("Your Tickets")
+                            .font(.system(size: 32, weight: .black))
+                            .foregroundStyle(Color.primary)
+                        
+                        Spacer()
+                        
+                        // Close Button
+                        Button {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                dismiss()
+                            }
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 36, height: 36)
+                                .background(Color.black.opacity(0.85))
+                                .clipShape(Circle())
+                        }
+                        .buttonStyle(ScaleButtonStyle())
                     }
-                } else if registrations.isEmpty {
-                    emptyState
-                } else {
-                    ScrollView {
-                        LazyVStack(spacing: 16) {
-                            ForEach(registrations) { registration in
-                                if let event = events[registration.eventId] {
-                                    RegisteredEventCard(
-                                        registration: registration,
-                                        event: event,
-                                        onTap: {
-                                            selectedRegistration = registration
-                                            selectedEvent = event
-                                            showDetails = true
-                                        }
+                    .padding(.horizontal, 24)
+                    .padding(.top, 20)
+                    .padding(.bottom, 20)
+                    
+                    // MARK: - Premium Filter Row
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(TicketStatusFilter.allCases, id: \.self) { filterOption in
+                                Button {
+                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
+                                        selectedFilter = filterOption
+                                    }
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        // Status indicator dot
+                                        Circle()
+                                            .fill(getStatusColor(for: filterOption))
+                                            .frame(width: 6, height: 6)
+                                        
+                                        Text(filterOption.rawValue)
+                                            .font(.system(size: 13, weight: .medium, design: .rounded))
+                                        
+                                        // Count badge
+                                        Text("\(getCount(for: filterOption))")
+                                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                            .padding(.horizontal, 5)
+                                            .padding(.vertical, 2)
+                                            .background(
+                                                Capsule()
+                                                    .fill(selectedFilter == filterOption ? Color.white.opacity(0.25) : Color(.systemGray5))
+                                            )
+                                    }
+                                    .foregroundColor(selectedFilter == filterOption ? .white : .primary)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(
+                                        Capsule()
+                                            .fill(selectedFilter == filterOption ? Color.black : Color(uiColor: .systemBackground))
+                                            .shadow(color: Color.black.opacity(selectedFilter == filterOption ? 0.15 : 0.05), radius: 4, x: 0, y: 2)
                                     )
                                 }
+                                .buttonStyle(PlainButtonStyle())
                             }
                         }
-                        .padding()
+                        .padding(.horizontal, 24)
+                    }
+                    .padding(.bottom, 20)
+                    
+                    // MARK: - 2. Content
+                    if isLoading {
+                        QuirkyLoadingView()
+                            .frame(height: 300)
+                    } else if registrationPairs.isEmpty {
+                        VStack(spacing: 16) {
+                            Image(systemName: "ticket")
+                                .font(.system(size: 50))
+                                .foregroundStyle(.tertiary)
+                            Text("No Tickets Yet")
+                                .font(.system(size: 20, weight: .bold, design: .rounded))
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.top, 50)
+                    } else if filteredPairs.isEmpty {
+                        VStack(spacing: 16) {
+                            Image(systemName: "ticket")
+                                .font(.system(size: 50))
+                                .foregroundStyle(.tertiary)
+                            Text("No \(selectedFilter.rawValue) Tickets")
+                                .font(.system(size: 20, weight: .bold, design: .rounded))
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.top, 50)
+                    } else {
+                        VStack(spacing: 20) {
+                            ForEach(filteredPairs) { pair in
+                                Button {
+                                    selectedPair = pair
+                                } label: {
+                                    DistrictEventTicket(
+                                        eventName: pair.event.title,
+                                        date: formatDate(pair.event.date),
+                                        location: pair.event.location,
+                                        status: pair.registration.status?.capitalized ?? "Confirmed",
+                                        eventImageName: pair.event.imageName
+                                    )
+                                }
+                                .buttonStyle(PlainButtonStyle())
+                            }
+                        }
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 40)
                     }
                 }
             }
-            .navigationTitle("My Registrations")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Done") {
-                        dismiss()
-                    }
-                }
+            .scrollIndicators(.hidden)
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 4).repeatForever(autoreverses: true)) {
+                animateBlob = true
             }
-            .sheet(isPresented: $showDetails) {
-                if let registration = selectedRegistration,
-                   let event = selectedEvent {
-                    RegisteredEventDetailView(
-                        registration: registration,
-                        event: event
-                    )
-                }
+            Task {
+                await fetchRegisteredEvents()
             }
-            .task {
-                await loadRegistrations()
-            }
+        }
+        .sheet(item: $selectedPair) { pair in
+            RegisteredEventDetailView(registration: pair.registration, event: pair.event)
         }
     }
     
-    // MARK: - Empty State
+    // MARK: - Data Fetching
     
-    private var emptyState: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "calendar.badge.exclamationmark")
-                .font(.system(size: 64))
-                .foregroundColor(.gray)
-            
-            Text("No Registrations Yet")
-                .font(.title2)
-                .fontWeight(.bold)
-            
-            Text("Events you register for will appear here")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
-            
-            Button {
-                dismiss()
-            } label: {
-                Text("Discover Events")
-                    .fontWeight(.semibold)
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
-                    .background(Color.brandPrimary)
-                    .cornerRadius(12)
-            }
-            .padding(.top, 8)
-        }
-    }
-    
-    // MARK: - Load Registrations
-    
-    private func loadRegistrations() async {
+    private func fetchRegisteredEvents() async {
         guard let userId = authViewModel.currentUser?.id else {
-            await MainActor.run {
-                isLoading = false
-            }
+            isLoading = false
             return
         }
         
         do {
-            // Fetch user's registrations
-            let fetchedRegistrations = try await registrationRepository.fetchUserRegistrations(userId: userId)
+            // 1. Fetch Registrations
+            let registrations = try await registrationRepository.fetchUserRegistrations(userId: userId)
             
-            // Fetch event details for each registration
-            var eventDict: [String: EventModel] = [:]
-            for registration in fetchedRegistrations {
-                if let event = try? await eventRepository.fetchEvent(eventId: registration.eventId) {
-                    eventDict[registration.eventId] = event
+            // 2. Fetch Events & Create Pairs
+            var fetchedPairs: [EventRegistrationPair] = []
+            
+            for registration in registrations {
+                if let event = try await eventRepository.fetchEvent(eventId: registration.eventId) {
+                    fetchedPairs.append(EventRegistrationPair(event: event, registration: registration))
                 }
             }
             
+            // Update State
             await MainActor.run {
-                registrations = fetchedRegistrations
-                events = eventDict
-                isLoading = false
+                self.registrationPairs = fetchedPairs
+                self.isLoading = false
             }
             
-            print("✅ Loaded \\(fetchedRegistrations.count) registrations with event details")
         } catch {
-            print("❌ Error loading registrations: \\(error.localizedDescription)")
+            print("Error fetching events: \(error)")
             await MainActor.run {
-                isLoading = false
+                self.isLoading = false
             }
         }
+    }
+    
+    // MARK: - Helpers
+    
+    private func formatDate(_ dateString: String) -> String {
+        return dateString
+    }
+    
+    private func getCount(for filter: TicketStatusFilter) -> Int {
+        switch filter {
+        case .all:
+            return registrationPairs.count
+        case .pending:
+            return registrationPairs.filter { $0.registration.status == "pending" }.count
+        case .confirmed:
+            return registrationPairs.filter { $0.registration.status == "confirmed" }.count
+        case .cancelled:
+            return registrationPairs.filter { 
+                $0.registration.status == "cancelled" || $0.registration.status == "rejected" 
+            }.count
+        }
+    }
+    
+    private func getStatusColor(for filter: TicketStatusFilter) -> Color {
+        switch filter {
+        case .all:
+            return .blue
+        case .pending:
+            return .orange
+        case .confirmed:
+            return .green
+        case .cancelled:
+            return .red
+        }
+    }
+    
+    // Generic QR Generator (Kept if needed for other uses, though removed from Ticket view)
+    private func generateQRCode(from string: String) -> UIImage? {
+        let data = string.data(using: .utf8)
+        filter.setValue(data, forKey: "inputMessage")
+        filter.setValue("H", forKey: "inputCorrectionLevel") // High error correction
+        
+        if let outputImage = filter.outputImage {
+             // Scale up the low-res QR image
+            let transform = CGAffineTransform(scaleX: 10, y: 10)
+            let scaledImage = outputImage.transformed(by: transform)
+            
+            if let cgImage = context.createCGImage(scaledImage, from: scaledImage.extent) {
+                return UIImage(cgImage: cgImage)
+            }
+        }
+        return nil
     }
 }
 
-// MARK: - Registered Event Card
+// MARK: - District Components
 
-struct RegisteredEventCard: View {
-    let registration: RegistrationModel
-    let event: EventModel
-    let onTap: () -> Void
+struct DistrictEventTicket: View {
+    let eventName: String
+    let date: String
+    let location: String
+    let status: String
+    let eventImageName: String?
     
-    var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 16) {
-                // Event Image
-                AsyncImage(url: URL(string: event.imageName)) { phase in
-                    switch phase {
-                    case .success(let image):
-                        image
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                            .frame(width: 80, height: 80)
-                            .clipped()
-                    case .failure, .empty:
-                        Rectangle()
-                            .fill(Color(.systemGray5))
-                            .frame(width: 80, height: 80)
-                            .overlay(
-                                Image(systemName: "calendar")
-                                    .foregroundColor(.secondary)
-                            )
-                    @unknown default:
-                        EmptyView()
-                    }
-                }
-                .cornerRadius(12)
-                
-                // Event Details
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(event.title)
-                        .font(.headline)
-                        .foregroundColor(.primary)
-                        .lineLimit(2)
-                    
-                    Label(event.date, systemImage: "calendar")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                    
-                    Label(event.location, systemImage: "mappin.circle.fill")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                    
-                    // Status Badge
-                    HStack(spacing: 4) {
-                        Circle()
-                            .fill(statusColor)
-                            .frame(width: 8, height: 8)
-                        
-                        Text(statusText)
-                            .font(.caption)
-                            .fontWeight(.semibold)
-                            .foregroundColor(statusColor)
-                    }
-                    .padding(.top, 2)
-                }
-                
-                Spacer()
-                
-                // QR Code Icon
-                VStack {
-                    Image(systemName: "qrcode")
-                        .font(.title2)
-                        .foregroundColor(.brandPrimary)
-                    
-                    Spacer()
-                }
-            }
-            .padding()
-            .background(Color(.systemBackground))
-            .cornerRadius(16)
-            .shadow(color: Color.black.opacity(0.05), radius: 5, x: 0, y: 2)
-        }
-        .buttonStyle(PlainButtonStyle())
-    }
-    
-    // MARK: - Status Helpers
-    
-    private var statusColor: Color {
-        switch registration.status?.lowercased() {
-        case "confirmed", "approved":
+    var statusColor: Color {
+        switch status.lowercased() {
+        case "confirmed":
             return .green
         case "pending":
             return .orange
@@ -246,16 +323,176 @@ struct RegisteredEventCard: View {
         }
     }
     
-    private var statusText: String {
-        switch registration.status?.lowercased() {
-        case "confirmed", "approved":
-            return "Confirmed"
-        case "pending":
-            return "Pending"
-        case "cancelled", "rejected":
-            return "Cancelled"
-        default:
-            return "Unknown"
+    var body: some View {
+        ZStack {
+            // Shadow Layer - Subtler
+            DistrictTicketShape()
+                .fill(Color.black.opacity(0.04)) // Reduced shadow opacity
+                .offset(y: 4)
+                .blur(radius: 4)
+            
+            // Ticket Base
+            DistrictTicketShape()
+                .fill(Color(uiColor: .systemBackground))
+            
+            // Content
+            HStack(spacing: 0) {
+                // Left: Info
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text("ADMIT ONE")
+                            .font(.system(size: 11, weight: .semibold, design: .default))
+                            .tracking(1)
+                            .foregroundStyle(.secondary)
+                        
+                        Spacer()
+                        
+                        Circle().fill(statusColor).frame(width: 6, height: 6)
+                        Text(status.uppercased())
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(statusColor)
+                    }
+                    
+                    Spacer()
+                    
+                    Text(eventName)
+                        .font(.system(size: 22, weight: .bold, design: .rounded)) // Professional Bold
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.9)
+                        .multilineTextAlignment(.leading)
+                    
+                    HStack(spacing: 12) {
+                        Label(date, systemImage: "calendar")
+                        Label(location, systemImage: "mappin.circle.fill")
+                    }
+                    .font(.system(size: 13, weight: .medium, design: .default))
+                    .foregroundStyle(.secondary)
+                }
+                .padding(20)
+                
+                // Divider Line (Dashed) - Thinner and subtler
+                Line()
+                    .stroke(style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    .fill(Color(uiColor: .systemGray4))
+                    .frame(width: 1)
+                    .padding(.vertical, 16)
+                
+                // Right: Image Stub (Replaces QR)
+                VStack(alignment: .center, spacing: 12) {
+                    if let imageName = eventImageName, let url = URL(string: imageName) {
+                        AsyncImage(url: url) { image in
+                            image
+                                .resizable()
+                                .aspectRatio(contentMode: .fill)
+                        } placeholder: {
+                            Color.gray.opacity(0.1)
+                        }
+                        .frame(width: 50, height: 50)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    } else {
+                        Image(systemName: "photo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 30, height: 30) // Smaller placeholder
+                            .foregroundStyle(Color.gray.opacity(0.5))
+                            .frame(width: 50, height: 50)
+                            .background(Color.gray.opacity(0.1))
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    
+                    Text("DETAILS")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .tracking(1)
+                }
+                .frame(width: 90) // Slightly narrower stub
+                .padding(.vertical, 20)
+            }
         }
+        .frame(height: 160) // Slightly more compact height
+    }
+}
+
+// Custom Ticket Shape with Perforations
+struct DistrictTicketShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        
+        let cornerRadius: CGFloat = 16 // More standard corner radius
+        let holeRadius: CGFloat = 8 // Smaller notches
+        let stubWidth: CGFloat = 90
+        
+        // Start top left
+        path.move(to: CGPoint(x: rect.minX + cornerRadius, y: rect.minY))
+        
+        // Top Edge
+        path.addLine(to: CGPoint(x: rect.maxX - stubWidth - holeRadius, y: rect.minY))
+        
+        // Top Notch (Half Circle)
+        path.addArc(center: CGPoint(x: rect.maxX - stubWidth, y: rect.minY),
+                    radius: holeRadius,
+                    startAngle: .degrees(180),
+                    endAngle: .degrees(0),
+                    clockwise: true)
+        
+        path.addLine(to: CGPoint(x: rect.maxX - cornerRadius, y: rect.minY))
+        
+        // Top Right Corner
+        path.addArc(center: CGPoint(x: rect.maxX - cornerRadius, y: rect.minY + cornerRadius),
+                    radius: cornerRadius,
+                    startAngle: .degrees(-90),
+                    endAngle: .degrees(0),
+                    clockwise: false)
+        
+        // Right Edge
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - cornerRadius))
+        
+        // Bottom Right Corner
+        path.addArc(center: CGPoint(x: rect.maxX - cornerRadius, y: rect.maxY - cornerRadius),
+                    radius: cornerRadius,
+                    startAngle: .degrees(0),
+                    endAngle: .degrees(90),
+                    clockwise: false)
+        
+        // Bottom Edge
+        path.addLine(to: CGPoint(x: rect.maxX - stubWidth + holeRadius, y: rect.maxY))
+        
+        // Bottom Notch
+        path.addArc(center: CGPoint(x: rect.maxX - stubWidth, y: rect.maxY),
+                    radius: holeRadius,
+                    startAngle: .degrees(0),
+                    endAngle: .degrees(180),
+                    clockwise: true)
+        
+        path.addLine(to: CGPoint(x: rect.minX + cornerRadius, y: rect.maxY))
+        
+        // Bottom Left Corner
+        path.addArc(center: CGPoint(x: rect.minX + cornerRadius, y: rect.maxY - cornerRadius),
+                    radius: cornerRadius,
+                    startAngle: .degrees(90),
+                    endAngle: .degrees(180),
+                    clockwise: false)
+        
+        // Left Edge
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + cornerRadius))
+        
+        // Top Left Corner
+        path.addArc(center: CGPoint(x: rect.minX + cornerRadius, y: rect.minY + cornerRadius),
+                    radius: cornerRadius,
+                    startAngle: .degrees(180),
+                    endAngle: .degrees(270),
+                    clockwise: false)
+        
+        return path
+    }
+}
+
+// Dash Line Helper
+struct Line: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 0, y: 0))
+        path.addLine(to: CGPoint(x: 0, y: rect.height))
+        return path
     }
 }

@@ -69,7 +69,7 @@ struct NewEventsPopupView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
                         .background(Color.brandPrimary)
-                        .cornerRadius(12)
+                        .cornerRadius(32)
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 20)
@@ -92,110 +92,20 @@ struct NewEventsPopupView: View {
     }
 }
 
-// MARK: - Event Popup Card
+// MARK: - Event Popup Card (Wrapper for Bento)
+// Using BentoEventCard but adjusting for the popup context if needed
 
 struct EventPopupCard: View {
     let event: EventModel
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Event Image
-            ZStack(alignment: .topTrailing) {
-                Rectangle()
-                    .fill(Color(.systemGray5))
-                    .frame(height: 220)
-                    .overlay(
-                        AsyncImage(url: URL(string: event.imageName)) { phase in
-                            switch phase {
-                            case .success(let image):
-                                image
-                                    .resizable()
-                                    .aspectRatio(contentMode: .fill)
-                                    .frame(height: 220)
-                                    .clipped()
-                            case .failure, .empty:
-                                VStack(spacing: 8) {
-                                    Image(systemName: "photo")
-                                        .foregroundColor(.secondary)
-                                        .font(.largeTitle)
-                                    Text(event.category)
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-                                }
-                            @unknown default:
-                                EmptyView()
-                            }
-                        }
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                
-                // Category Badge
-                Text(event.category)
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(.ultraThinMaterial)
-                    .foregroundColor(.primary)
-                    .cornerRadius(8)
-                    .padding(12)
-            }
-            
-            // Event Details
-            VStack(alignment: .leading, spacing: 12) {
-                Text(event.title)
-                    .font(.title3)
-                    .fontWeight(.bold)
-                    .lineLimit(2)
-                    .foregroundColor(.primary)
-                
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "calendar")
-                            .font(.subheadline)
-                            .foregroundColor(.brandPrimary)
-                            .frame(width: 20)
-                        Text(event.date)
-                            .font(.subheadline)
-                            .foregroundColor(.primary)
-                    }
-                    
-                    HStack(spacing: 8) {
-                        Image(systemName: "clock")
-                            .font(.subheadline)
-                            .foregroundColor(.brandPrimary)
-                            .frame(width: 20)
-                        Text(event.time)
-                            .font(.subheadline)
-                            .foregroundColor(.primary)
-                    }
-                    
-                    HStack(spacing: 8) {
-                        Image(systemName: "mappin.circle.fill")
-                            .font(.subheadline)
-                            .foregroundColor(.brandPrimary)
-                            .frame(width: 20)
-                        Text(event.location)
-                            .font(.subheadline)
-                            .foregroundColor(.primary)
-                            .lineLimit(1)
-                    }
-                }
-                
-                // Description
-                if let description = event.description, !description.isEmpty {
-                    Text(description)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .lineLimit(3)
-                        .padding(.top, 4)
-                }
-            }
-            .padding(16)
-        }
-        .background(Color(.systemBackground))
-        .cornerRadius(16)
-        .shadow(color: Color.black.opacity(0.1), radius: 10, x: 0, y: 5)
+        BentoEventCard(
+            event: event,
+            size: .hero, // Use Hero size for popup
+            width: 300,  // Pass explicit width for popup
+            isBookmarked: false,
+            showQuirk: true
+        )
     }
 }
 

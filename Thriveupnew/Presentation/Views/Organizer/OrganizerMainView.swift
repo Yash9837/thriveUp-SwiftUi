@@ -2,52 +2,75 @@
 //  OrganizerMainView.swift
 //  ThriveUp
 //
-//  Created on 12/13/25.
-//
 
 import SwiftUI
 
 struct OrganizerMainView: View {
+    @EnvironmentObject var authViewModel: AuthViewModel
     @State private var selectedTab = 0
     
     var body: some View {
-        TabView(selection: $selectedTab) {
-            // My Events (Organizer's Posted Events)
-            OrganizerEventsView()
-                .tabItem {
-                    Label("My Events", systemImage: selectedTab == 0 ? "calendar.badge.checkmark" : "calendar")
-                }
-                .tag(0)
+        ZStack(alignment: .bottomTrailing) {
+            TabView(selection: $selectedTab) {
+                OrganizerEventsView()
+                    .tabItem {
+                        Label("Events", systemImage: "calendar.circle.fill")
+                    }
+                    .tag(0)
+                
+                CreateEventView()
+                    .tabItem {
+                        Label("Create", systemImage: "plus.circle.fill")
+                    }
+                    .tag(1)
+                
+                OrganizerRegistrationsView()
+                    .tabItem {
+                        Label("People", systemImage: "person.3.fill")
+                    }
+                    .tag(2)
+                
+                OrganizerInsightsView()
+                    .tabItem {
+                        Label("Insights", systemImage: "chart.bar.fill")
+                    }
+                    .tag(3)
+                
+                ProfileView()
+                    .tabItem {
+                        Label(" ", systemImage: "circle")
+                    }
+                    .tag(4)
+            }
             
-            // Create Event
-            CreateEventView()
-                .tabItem {
-                    Label("Create", systemImage: selectedTab == 1 ? "plus.circle.fill" : "plus.circle")
+            // Profile image overlay
+            Button {
+                selectedTab = 4
+            } label: {
+                if let url = authViewModel.currentUser?.profileImageURL,
+                   !url.isEmpty {
+                    AsyncImage(url: URL(string: url)) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        Image(systemName: "person.crop.circle.fill")
+                            .resizable()
+                            .foregroundColor(.gray)
+                    }
+                } else {
+                    Image(systemName: "person.crop.circle.fill")
+                        .resizable()
+                        .foregroundColor(.gray)
                 }
-                .tag(1)
-            
-            // Registrations
-            OrganizerRegistrationsView()
-                .tabItem {
-                    Label("Registrations", systemImage: selectedTab == 2 ? "person.3.fill" : "person.3")
-                }
-                .tag(2)
-            
-            // Insights
-            OrganizerInsightsView()
-                .tabItem {
-                    Label("Insights", systemImage: selectedTab == 3 ? "chart.bar.fill" : "chart.bar")
-                }
-                .tag(3)
-            
-            // Profile
-            ProfileView()
-                .tabItem {
-                    Label("Profile", systemImage: selectedTab == 4 ? "person.circle.fill" : "person.circle")
-                }
-                .tag(4)
+            }
+            .frame(width: 40, height: 40)
+            .clipShape(Circle())
+            .overlay(
+                Circle()
+                    .stroke(selectedTab == 4 ? Color.blue : Color.clear, lineWidth: 2)
+            )
+            .padding(.trailing, 40)
+            .padding(.bottom, -1)
         }
-        .tint(.brandPrimary)
     }
 }
 

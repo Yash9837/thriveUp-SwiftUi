@@ -21,37 +21,38 @@ struct CategoryEventsView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color(.systemBackground)
+                // Premium Grouped Background
+                Color(uiColor: .systemGroupedBackground)
                     .ignoresSafeArea()
                 
                 if events.isEmpty {
                     emptyState
                 } else {
                     ScrollView {
-                        LazyVStack(spacing: 12) {
-                            ForEach(events) { event in
-                                EventListCard(
-                                    event: event,
-                                    isBookmarked: viewModel.bookmarkedEventIds.contains(event.eventId)
-                                )
-                                .onTapGesture {
-                                    selectedEvent = event
-                                    showEventDetail = true
-                                }
+                        // District Masonry for consistency
+                        DistrictStaggeredGrid(items: events) { event, width in
+                            DiscoveryGridCard(
+                                event: event,
+                                width: width,
+                                isBookmarked: viewModel.bookmarkedEventIds.contains(event.eventId)
+                            )
+                            .onTapGesture {
+                                selectedEvent = event
+                                showEventDetail = true
                             }
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
+                        .padding(20)
                     }
                 }
             }
             .navigationTitle(category)
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large) // Make title prominent
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Done") {
                         dismiss()
                     }
+                    .font(.headline)
                 }
             }
             .task {
@@ -59,7 +60,7 @@ struct CategoryEventsView: View {
                     await viewModel.loadBookmarks(userId: userId)
                 }
             }
-            .sheet(isPresented: $showEventDetail) {
+            .fullScreenCover(isPresented: $showEventDetail) {
                 if let event = selectedEvent {
                     EventDetailView(event: event)
                 }

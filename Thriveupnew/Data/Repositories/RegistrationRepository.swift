@@ -18,10 +18,13 @@ class RegistrationRepository: ObservableObject {
     // MARK: - Registration CRUD Operations
     
     func createRegistration(_ registration: RegistrationModel) async throws -> String {
+        print("📝 Creating registration for event: \(registration.eventId), user: \(registration.uid)")
+        
         let docRef = try await db.collection("registrations").addDocument(data: registration.toFirestore())
         
         try await docRef.updateData(["id": docRef.documentID])
         
+        print("✅ Registration created with ID: \(docRef.documentID)")
         return docRef.documentID
     }
     

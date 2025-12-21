@@ -2,11 +2,13 @@
 //  SignUpView.swift
 //  ThriveUp
 //
-//  Created on 12/11/25.
+//  "Quirky & Lively" Premium Redesign
+//  Matched to LoginView Aesthetic (Pill Labels, Black Buttons, Right Arrows)
 //
 
 import SwiftUI
 import AuthenticationServices
+import PhotosUI
 
 struct SignUpView: View {
     
@@ -27,963 +29,722 @@ struct SignUpView: View {
     @State private var description = ""
     @State private var githubUrl = ""
     @State private var linkedinUrl = ""
-    @State private var profileImage: UIImage?
-    @State private var showImagePicker = false
     
-    // Computed college_id from email
+    // Image handling (PhotosPicker)
+    @State private var profileImage: UIImage?
+    @State private var selectedItem: PhotosPickerItem?
+    @State private var selectedImageData: Data?
+    
+    // Computed college_id
     private var collegeId: String {
         guard email.contains("@") else { return "" }
         let domain = email.split(separator: "@").last?.description ?? ""
-        // Extract college_id from domain (e.g., "srmist" from "srmist.edu.in")
         let parts = domain.split(separator: ".")
-        return parts.first?.description ?? ""
+        return (parts.first?.description ?? "").uppercased()
     }
     
-    // Step 3: Interests & Tech Stack (Optional)
+    // Step 3: Interests
     @State private var selectedInterests: [String] = []
-    @State private var selectedTechStack: [String] = []
+    @State private var techStack: [String] = []
+    
+    @State private var isUniversityExpanded = false
     
     @State private var agreedToTerms = false
     @State private var showTerms = false
     @State private var currentStep = 1
     
-    // Email Verification
+    // Verification (rest same)
     @State private var showOTPVerification = false
-    @State private var otpCode = ""
     @State private var sentOTP = ""
-    @State private var isVerifyingOTP = false
-    @State private var isSendingOTP = false
-    @State private var otpSentTime: Date?
     @State private var isEmailVerified = false
+    
+    // Animation
+    @State private var animateEntry = false
     
     let topColleges = [
         "SRM Institute of Science and Technology",
-        "Vellore Institute of Technology (VIT)",
-        "Birla Institute of Technology and Science (BITS Pilani)",
-        "Manipal Institute of Technology",
-        "Amity University",
-        "Lovely Professional University (LPU)"
+        "VIT",
+        "BITS Pilani",
+        "Manipal",
+        "Amity",
+        "LPU"
     ]
     
-    let availableInterests = ["Cultural", "Fun and Entertainment", "Hackathons", "Tech and Innovation", "Sports", "Education", "Social Impact"]
-    let availableTechStack = ["Backend", "Frontend", "Data Science", "UI/UX", "Mobile Dev", "DevOps", "AI/ML", "Blockchain"]
+    let availableInterests = ["Cultural", "Fun & Ent.", "Hackathons", "Tech", "Sports", "Education", "Social"]
+    let availableTechStack = ["Backend", "Frontend", "Data Science", "UI/UX", "Mobile", "DevOps", "AI/ML", "Web3"]
     
     var body: some View {
-        ScrollView {
-            VStack(spacing: 24) {
-                // Header
-                VStack(spacing: 12) {
-                    Image(systemName: "person.crop.circle.badge.plus")
-                        .font(.system(size: 60))
-                        .foregroundColor(.brandPrimary)
-                    
-                    Text("Create Account")
-                        .font(.largeTitle)
-                        .fontWeight(.bold)
-                    
-                    Text(stepTitle)
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                }
-                .padding(.top, 20)
+        NavigationStack {
+            ZStack {
+                Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
                 
-                // Progress Indicator
-                HStack(spacing: 8) {
-                    ForEach(1...3, id: \.self) { step in
-                        Rectangle()
-                            .fill(step <= currentStep ? Color.brandPrimary : Color.gray.opacity(0.3))
-                            .frame(height: 4)
-                            .cornerRadius(2)
-                    }
-                }
-                .padding(.horizontal)
-                
-                // Form Content Based on Step
-                Group {
-                    switch currentStep {
-                    case 1:
-                        step1BasicInfo
-                    case 2:
-                        step2ContactProfile
-                    case 3:
-                        step3InterestsTech
-                    default:
-                        EmptyView()
-                    }
-                }
-                
-                // Email Verification Status
-                if currentStep == 1 && !email.isEmpty {
-                    emailVerificationStatus
-                }
-                
-                // Navigation Buttons
-                HStack(spacing: 12) {
-                    if currentStep > 1 {
-                        Button {
-                            withAnimation {
-                                currentStep -= 1
-                            }
-                        } label: {
-                            Text("Back")
-                                .fontWeight(.semibold)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 50)
-                                .background(Color.gray.opacity(0.2))
-                                .foregroundColor(.primary)
-                                .cornerRadius(12)
-                        }
-                    }
-                    
-                    Button {
-                        if currentStep == 1 && !isEmailVerified {
-                            // Show OTP verification sheet
-                            showOTPVerification = true
-                        } else if currentStep < 3 {
-                            withAnimation {
-                                currentStep += 1
-                            }
-                        } else {
-                            Task {
-                                do {
-                                    try await authViewModel.signUp(
-                                        email: email,
-                                        password: password,
-                                        name: name,
-                                        phoneNumber: phoneNumber,
-                                        college: college,
-                                        collegeId: collegeId,
-                                        description: description.isEmpty ? nil : description,
-                                        githubUrl: githubUrl.isEmpty ? nil : githubUrl,
-                                        linkedinUrl: linkedinUrl.isEmpty ? nil : linkedinUrl,
-                                        interests: selectedInterests,
-                                        techStack: selectedTechStack,
-                                        profileImage: profileImage
-                                    )
-                                } catch {
-                                    // Error is handled by AuthViewModel's showError flag
-                                    print("Sign-up error: \(error.localizedDescription)")
-                                }
-                            }
-                        }
-                    } label: {
-                        if authViewModel.isLoading {
-                            ProgressView()
-                                .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                        } else {
-                            Text(currentStep < 3 ? "Next" : "Sign Up")
-                                .fontWeight(.semibold)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 50)
-                    .background(isStepValid ? Color.brandPrimary : Color.gray)
-                    .foregroundColor(.white)
-                    .cornerRadius(12)
-                    .disabled(!isStepValid || authViewModel.isLoading)
-                }
-                
-                if currentStep == 1 {
-                    // Divider
-                    HStack {
-                        Rectangle()
-                            .frame(height: 1)
-                            .foregroundColor(.secondary.opacity(0.3))
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 32) {
                         
-                        Text("OR")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                        
-                        Rectangle()
-                            .frame(height: 1)
-                            .foregroundColor(.secondary.opacity(0.3))
-                    }
-                    .padding(.vertical, 8)
-                    
-                    // Apple Sign In
-                    SignInWithAppleButton(.signUp) { request in
-                        request.requestedScopes = [.fullName, .email]
-                    } onCompletion: { result in
-                        switch result {
-                        case .success(let authorization):
-                            if let credential = authorization.credential as? ASAuthorizationAppleIDCredential {
-                                Task {
-                                    try? await authViewModel.signInWithApple(credential: credential)
-                                }
-                            }
-                        case .failure(let error):
-                            print("Apple Sign In failed: \(error.localizedDescription)")
+                        // MARK: - Header
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(currentStep == 1 ? "Let's Get" : (currentStep == 2 ? "Complete" : "Pick Your"))
+                                .font(.system(size: 20, weight: .bold))
+                                .foregroundStyle(.secondary)
+                                .tracking(1)
+                            
+                            Text(currentStep == 1 ? "Started!" : (currentStep == 2 ? "Profile!" : "Interests!"))
+                                .font(.system(size: 42, weight: .black))
+                                .foregroundStyle(.black)
+                                .transition(.push(from: .bottom).combined(with: .opacity))
+                                .id("Title\(currentStep)")
                         }
-                    }
-                    .signInWithAppleButtonStyle(.black)
-                    .frame(height: 50)
-                    .cornerRadius(12)
-                    
-                    // Sign In Link
-                    HStack {
-                        Text("Already have an account?")
-                            .foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 24)
+                        .padding(.top, 40)
                         
-                        Button {
-                            dismiss()
-                        } label: {
-                            Text("Sign In")
-                                .fontWeight(.semibold)
-                                .foregroundColor(.brandPrimary)
-                        }
-                    }
-                    .font(.subheadline)
-                }
-                
-                Spacer(minLength: 20)
-            }
-            .padding(.horizontal, 24)
-        }
-        .dismissKeyboardOnTap()
-        .alert("Error", isPresented: $authViewModel.showError) {
-            Button("OK", role: .cancel) { }
-        } message: {
-            Text(authViewModel.errorMessage ?? "An error occurred")
-        }
-        .sheet(isPresented: $showTerms) {
-            TermsAndConditionsView()
-        }
-        .sheet(isPresented: $showImagePicker) {
-            ImagePicker(image: $profileImage)
-        }
-        .navigationBarBackButtonHidden(false)
-    }
-    
-    // MARK: - Step Views
-    
-    private var step1BasicInfo: some View {
-        VStack(spacing: 16) {
-            // Name Field
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Full Name *")
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                
-                TextField("Enter your full name", text: $name)
-                    .textFieldStyle(CustomTextFieldStyle())
-                    .textContentType(.name)
-            }
-            
-            // Email Field
-            VStack(alignment: .leading, spacing: 8) {
-                Text("College Email *")
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                
-                TextField("Enter your college email (e.g., yg1355@srmist.edu.in)", text: $email)
-                    .textFieldStyle(CustomTextFieldStyle())
-                    .textContentType(.emailAddress)
-                    .keyboardType(.emailAddress)
-                    .autocapitalization(.none)
-                
-                if !email.isEmpty && !isCollegeEmail(email) {
-                    Text("Please use your college email address (.edu, .ac, or college domain)")
-                        .font(.caption)
-                        .foregroundColor(.red)
-                }
-                
-                if !email.isEmpty && isCollegeEmail(email) && !collegeId.isEmpty {
-                    HStack {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(.green)
-                        Text("College ID: \(collegeId)")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                }
-            }
-            
-            // Password Field
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Password *")
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                
-                HStack {
-                    if showPassword {
-                        TextField("Enter your password", text: $password)
-                            .textContentType(.newPassword)
-                    } else {
-                        SecureField("Enter your password", text: $password)
-                            .textContentType(.newPassword)
-                    }
-                    
-                    Button {
-                        showPassword.toggle()
-                    } label: {
-                        Image(systemName: showPassword ? "eye.slash.fill" : "eye.fill")
-                            .foregroundColor(.secondary)
-                    }
-                }
-                .padding()
-                .background(Color(.systemGray6))
-                .cornerRadius(12)
-                
-                if !password.isEmpty && password.count < 6 {
-                    Text("Password must be at least 6 characters")
-                        .font(.caption)
-                        .foregroundColor(.red)
-                }
-            }
-            
-            // Confirm Password Field
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Confirm Password *")
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                
-                HStack {
-                    if showConfirmPassword {
-                        TextField("Confirm your password", text: $confirmPassword)
-                            .textContentType(.newPassword)
-                    } else {
-                        SecureField("Confirm your password", text: $confirmPassword)
-                            .textContentType(.newPassword)
-                    }
-                    
-                    Button {
-                        showConfirmPassword.toggle()
-                    } label: {
-                        Image(systemName: showConfirmPassword ? "eye.slash.fill" : "eye.fill")
-                            .foregroundColor(.secondary)
-                    }
-                }
-                .padding()
-                .background(Color(.systemGray6))
-                .cornerRadius(12)
-                
-                if !confirmPassword.isEmpty && password != confirmPassword {
-                    Text("Passwords do not match")
-                        .font(.caption)
-                        .foregroundColor(.red)
-                }
-            }
-            
-            // Terms and Conditions
-            HStack(alignment: .top, spacing: 12) {
-                Button {
-                    agreedToTerms.toggle()
-                } label: {
-                    Image(systemName: agreedToTerms ? "checkmark.square.fill" : "square")
-                        .font(.title3)
-                        .foregroundColor(agreedToTerms ? .brandPrimary : .secondary)
-                }
-                
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("I agree to the")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                    
-                    Button {
-                        showTerms = true
-                    } label: {
-                        Text("Terms and Conditions")
-                            .font(.caption)
-                            .foregroundColor(.brandPrimary)
-                            .underline()
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-    
-    private var step2ContactProfile: some View {
-        VStack(spacing: 16) {
-            // Profile Image Upload (Optional)
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Profile Picture (Optional)")
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                
-                Button(action: {
-                    showImagePicker = true
-                }) {
-                    VStack(spacing: 12) {
-                        if let profileImage = profileImage {
-                            Image(uiImage: profileImage)
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: 120, height: 120)
-                                .clipShape(Circle())
-                                .overlay(
-                                    Circle()
-                                        .stroke(Color.brandPrimary, lineWidth: 3)
-                                )
-                        } else {
-                            ZStack {
-                                Circle()
-                                    .fill(Color(.systemGray6))
-                                    .frame(width: 120, height: 120)
-                                
-                                VStack(spacing: 8) {
-                                    Image(systemName: "person.crop.circle.badge.plus")
-                                        .font(.system(size: 40))
-                                        .foregroundColor(.brandPrimary)
-                                    
-                                    Text("Add Photo")
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-                                }
+                        // MARK: - Step Content
+                        VStack(spacing: 24) {
+                            if currentStep == 1 {
+                                step1View.transition(.asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .leading)))
+                            } else if currentStep == 2 {
+                                step2View.transition(.asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .leading)))
+                            } else {
+                                step3View.transition(.asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .leading)))
                             }
                         }
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                
-                if profileImage != nil {
-                    Button(action: {
-                        profileImage = nil
-                    }) {
-                        Text("Remove Photo")
-                            .font(.caption)
-                            .foregroundColor(.red)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-            
-            // Phone Number
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Phone Number *")
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                
-                TextField("Enter your phone number", text: $phoneNumber)
-                    .textFieldStyle(CustomTextFieldStyle())
-                    .textContentType(.telephoneNumber)
-                    .keyboardType(.phonePad)
-            }
-            
-            // College Name
-            VStack(alignment: .leading, spacing: 8) {
-                Text("College/University Name *")
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                
-                Menu {
-                    ForEach(topColleges, id: \.self) { collegeName in
-                        Button(action: {
-                            college = collegeName
-                        }) {
-                            HStack {
-                                Text(collegeName)
-                                if college == collegeName {
+                        .padding(.horizontal, 24)
+                        
+                        // MARK: - Action Buttons
+                        VStack(spacing: 20) {
+                            // Primary Action
+                            Button {
+                                let generator = UIImpactFeedbackGenerator(style: .heavy)
+                                generator.impactOccurred()
+                                if currentStep == 1 && !isEmailVerified {
+                                    Task {
+                                        try? await authViewModel.sendOTP(to: email)
+                                        showOTPVerification = true
+                                    }
+                                } else if currentStep < 3 {
+                                    withAnimation { currentStep += 1 }
+                                } else {
+                                    Task {
+                                        let imageToUpload = selectedImageData != nil ? UIImage(data: selectedImageData!) : nil
+                                        try? await authViewModel.signUp(
+                                            email: email, password: password, name: name, phoneNumber: phoneNumber,
+                                            college: college, collegeId: collegeId, description: description,
+                                            githubUrl: githubUrl, linkedinUrl: linkedinUrl,
+                                            interests: selectedInterests, techStack: techStack, profileImage: imageToUpload
+                                        )
+                                    }
+                                }
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(currentStep == 3 ? "ALL SET?" : (currentStep == 1 && !isEmailVerified ? "VERIFY" : "READY?"))
+                                            .font(.system(size: 14, weight: .heavy))
+                                            .tracking(1)
+                                            .foregroundStyle(.white.opacity(0.8))
+                                        
+                                        Text(currentStep == 3 ? (authViewModel.isLoading ? "Creating..." : "Sign Up") : (currentStep == 1 && !isEmailVerified ? "Verify Email" : "Next Step"))
+                                            .font(.system(size: 24, weight: .bold))
+                                            .foregroundStyle(.white)
+                                    }
                                     Spacer()
-                                    Image(systemName: "checkmark")
-                                        .foregroundColor(.brandPrimary)
+                                    
+                                    if authViewModel.isLoading {
+                                        ProgressView().tint(.white)
+                                    } else {
+                                        Image(systemName: "arrow.right")
+                                            .font(.system(size: 24, weight: .bold))
+                                            .foregroundStyle(isButtonEnabled ? .white : .white.opacity(0.5))
+                                            .padding(12)
+                                            .background(isButtonEnabled ? Color.orange : Color.white.opacity(0.1))
+                                            .clipShape(Circle())
+                                    }
                                 }
+                                .padding(24)
+                                .background(Color.black)
+                                .clipShape(RoundedRectangle(cornerRadius: 32))
+                                .shadow(color: Color.black.opacity(0.2), radius: 15, x: 0, y: 8)
+                            }
+                            .disabled(!isButtonEnabled || authViewModel.isLoading)
+                            .opacity(isStepValid ? 1 : 0.8)
+                            
+                            // Back / Cancel
+                            if currentStep > 1 {
+                                Button("Go Back") { withAnimation { currentStep -= 1 } }
+                                    .font(.system(size: 16, weight: .bold)).foregroundStyle(.secondary)
+                            } else {
+                                Button("Already have an account? Sign In") { dismiss() }
+                                    .font(.system(size: 14, weight: .bold)).foregroundStyle(.secondary)
                             }
                         }
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 40)
                     }
+                }
+            }
+            .navigationBarHidden(true)
+            .dismissKeyboardOnTap()
+            .sheet(isPresented: $showTerms) { TermsAndConditionsView() }
+            .sheet(isPresented: $showOTPVerification) { OTPVerificationView(email: email, sentOTP: $sentOTP, isVerified: $isEmailVerified, onDismiss: { showOTPVerification = false }).presentationDetents([.height(550)]) }
+            .alert("Error", isPresented: $authViewModel.showError) { Button("OK", role: .cancel) { } } message: { Text(authViewModel.errorMessage ?? "An error occurred") }
+            .onChange(of: selectedItem) { newItem in
+                Task {
+                    if let data = try? await newItem?.loadTransferable(type: Data.self) {
+                        selectedImageData = data
+                    }
+                }
+            }
+        }
+    }
+    
+    // MARK: - Step 1: Basic Info (No changes)
+    private var step1View: some View {
+        VStack(spacing: 20) {
+            SignUpInputCard(label: "FULL NAME", icon: "person.fill", text: $name, placeholder: "Your Name", contentType: .name)
+            
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("COLLEGE EMAIL")
+                        .font(.system(size: 11, weight: .heavy))
+                        .tracking(1)
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color(uiColor: .systemGray5))
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
                     
-                    Divider()
-                    
-                    Button(action: {
-                        // Will allow custom input
-                    }) {
-                        Text("Other (Type manually)")
-                            .foregroundColor(.secondary)
+                    HStack {
+                        Image(systemName: "envelope.fill").foregroundStyle(.orange)
+                        TextField("email@college.edu", text: $email)
+                            .font(.system(size: 18, weight: .semibold))
+                            .textContentType(.emailAddress)
+                            .keyboardType(.emailAddress)
+                            .autocapitalization(.none)
+                    }
+                }
+                .padding(24)
+                .background(Color.white)
+                
+                if !email.isEmpty {
+                    VStack(alignment: .leading) {
+                        Rectangle().frame(height: 1).foregroundStyle(Color(uiColor: .systemGray6)).padding(.bottom, 12)
+                        if !isCollegeEmail(email) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "exclamationmark.triangle.fill").font(.caption)
+                                Text("Please use a valid college email (.edu, .ac, etc)").font(.caption).fontWeight(.bold)
+                            }
+                            .foregroundStyle(.red)
+                        } else if !collegeId.isEmpty {
+                            HStack(spacing: 6) {
+                                Image(systemName: "checkmark.circle.fill").font(.caption)
+                                Text("Valid College ID: \(collegeId)").font(.caption).fontWeight(.bold)
+                            }
+                            .foregroundStyle(.green)
+                        }
+                    }
+                    .padding(.horizontal, 24).padding(.bottom, 16).background(Color.white)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 24)).shadow(color: Color.black.opacity(0.05), radius: 10)
+            
+            VStack(alignment: .leading, spacing: 12) {
+                Text("PASSWORD").font(.system(size: 11, weight: .heavy)).tracking(1).foregroundStyle(.primary).padding(.horizontal, 10).padding(.vertical, 6).background(Color(uiColor: .systemGray5)).clipShape(RoundedRectangle(cornerRadius: 8))
+                HStack {
+                    Image(systemName: "lock.fill").foregroundStyle(.orange)
+                    if showPassword { TextField("Password", text: $password).font(.system(size: 18, weight: .semibold)) } else { SecureField("Password", text: $password).font(.system(size: 18, weight: .semibold)) }
+                    Button { showPassword.toggle() } label: { Image(systemName: showPassword ? "eye" : "eye.slash").foregroundStyle(.black) }
+                }
+                Divider()
+                Text("CONFIRM").font(.system(size: 11, weight: .heavy)).tracking(1).foregroundStyle(.primary).padding(.horizontal, 10).padding(.vertical, 6).background(Color(uiColor: .systemGray5)).clipShape(RoundedRectangle(cornerRadius: 8))
+                HStack {
+                    Image(systemName: "lock.fill").foregroundStyle(.orange)
+                    if showConfirmPassword { TextField("Confirm", text: $confirmPassword).font(.system(size: 18, weight: .semibold)) } else { SecureField("Confirm", text: $confirmPassword).font(.system(size: 18, weight: .semibold)) }
+                    if !confirmPassword.isEmpty && password == confirmPassword { Image(systemName: "checkmark.seal.fill").foregroundStyle(.green).font(.system(size: 20)).transition(.scale) }
+                }
+            }
+            .padding(24).background(Color.white).clipShape(RoundedRectangle(cornerRadius: 24)).shadow(color: Color.black.opacity(0.05), radius: 10)
+            
+            if isEmailVerified {
+                HStack { Image(systemName: "checkmark.seal.fill").foregroundStyle(.green); Text("Email Verified").font(.system(size: 14, weight: .bold)).foregroundStyle(.green); Spacer() }.padding(.horizontal, 4)
+            }
+            
+            Button { withAnimation { agreedToTerms.toggle() } } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("TERMS & CONDITIONS").font(.system(size: 11, weight: .heavy)).tracking(1).foregroundStyle(.secondary)
+                        Text("I agree to the Terms").font(.system(size: 16, weight: .bold)).foregroundStyle(.primary)
+                    }
+                    Spacer()
+                    Image(systemName: agreedToTerms ? "checkmark.circle.fill" : "circle").font(.system(size: 28)).foregroundStyle(agreedToTerms ? .orange : Color(uiColor: .systemGray4))
+                }
+                .padding(20).background(Color.white).clipShape(RoundedRectangle(cornerRadius: 24)).shadow(color: Color.black.opacity(0.05), radius: 10)
+            }
+            .buttonStyle(.plain)
+            
+            Button("View Terms of Service") { showTerms = true }.font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary).padding(.top, -8)
+        }
+    }
+    
+    // MARK: - Step 2: Profile (Premium Redesign)
+    private var step2View: some View {
+        VStack(spacing: 32) {
+            // 1. TALL PROFILE PICKER ("Craft Event" Style)
+            // 1. TALL PROFILE PICKER ("Craft Event" Style)
+            PhotosPicker(selection: $selectedItem, matching: .images) {
+                ZStack {
+                    if let data = selectedImageData, let img = UIImage(data: data) {
+                        Image(uiImage: img)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(height: 320)
+                            .clipped()
+                            .overlay(alignment: .bottomTrailing) {
+                                Text("CHANGE PHOTO")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(.black.opacity(0.6))
+                                    .clipShape(Capsule())
+                                    .padding(16)
+                            }
+                    } else {
+                        ZStack {
+                            Color(uiColor: .systemGray6)
+                            RoundedRectangle(cornerRadius: 32)
+                                .strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [10]))
+                                .foregroundStyle(.gray.opacity(0.3))
+                            
+                            VStack(spacing: 16) {
+                                Circle()
+                                    .fill(Color.white)
+                                    .frame(width: 80, height: 80)
+                                    .shadow(color: .black.opacity(0.05), radius: 10, x: 0, y: 5)
+                                    .overlay(
+                                        Image(systemName: "person.fill")
+                                            .font(.system(size: 30, weight: .bold))
+                                            .foregroundStyle(.gray)
+                                    )
+                                Text("ADD PROFILE PHOTO")
+                                    .font(.system(size: 14, weight: .heavy))
+                                    .foregroundStyle(.gray)
+                                    .tracking(1)
+                            }
+                        }
+                        .frame(height: 320)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 32))
+                .shadow(color: Color.black.opacity(0.1), radius: 15, x: 0, y: 8)
+            }
+            .padding(.horizontal, 4)
+            
+            // 2. UNIVERSITY (Black Card Selector)
+            VStack(alignment: .leading, spacing: 0) {
+                Button {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
+                        isUniversityExpanded.toggle()
                     }
                 } label: {
                     HStack {
-                        Text(college.isEmpty ? "Select your college" : college)
-                            .foregroundColor(college.isEmpty ? .secondary : .primary)
-                            .font(.system(size: 16))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("UNIVERSITY")
+                                .font(.system(size: 10, weight: .heavy))
+                                .tracking(1)
+                                .foregroundStyle(.white.opacity(0.6))
+                            
+                            Text(college.isEmpty ? "Select University" : college)
+                                .font(.system(size: 20, weight: .black))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
                         
                         Spacer()
                         
-                        Image(systemName: "chevron.down")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
+                        Image(systemName: "chevron.down.circle.fill")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundStyle(.white)
+                            .rotationEffect(.degrees(isUniversityExpanded ? 180 : 0))
                     }
-                    .padding()
-                    .background(Color(.systemGray6))
-                    .cornerRadius(12)
+                    .padding(24)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 
-                // Custom college input (shown if "Other" is selected or user wants to type)
-                if !topColleges.contains(college) && !college.isEmpty {
-                    TextField("Enter your college name", text: $college)
-                        .textFieldStyle(CustomTextFieldStyle())
+                if isUniversityExpanded {
+                    VStack(spacing: 0) {
+                        Divider().background(Color.white.opacity(0.15)).padding(.horizontal, 20)
+                        
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(topColleges, id: \.self) { item in
+                                Button {
+                                    college = item
+                                    withAnimation { isUniversityExpanded = false }
+                                } label: {
+                                    HStack {
+                                        Text(item)
+                                            .font(.system(size: 16, weight: .medium))
+                                            .foregroundStyle(college == item ? .white : .white.opacity(0.7))
+                                        Spacer()
+                                        if college == item {
+                                            Image(systemName: "checkmark").foregroundStyle(.green)
+                                        }
+                                    }
+                                    .padding(.vertical, 12)
+                                    .padding(.horizontal, 24)
+                                }
+                            }
+                        }
+                        .padding(.vertical, 12)
+                    }
+                    .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
+            .background(
+                LinearGradient(colors: [Color(white: 0.15), .black], startPoint: .topLeading, endPoint: .bottomTrailing)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 28))
+            .shadow(color: Color.black.opacity(0.2), radius: 12, x: 0, y: 6)
+            .padding(.horizontal, 4)
             
-            // Description
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Description (Optional)")
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                
-                TextField("e.g., Engineering Student @ XYZ University", text: $description)
-                    .textFieldStyle(CustomTextFieldStyle())
-                    .lineLimit(2...4)
-            }
+            // 3. CONTACT & SOCIALS
+            SignUpInputCard(label: "PHONE NUMBER", icon: "phone.fill", text: $phoneNumber, placeholder: "1234567890", contentType: .telephoneNumber, keyboardType: .phonePad)
             
-            // GitHub URL
-            VStack(alignment: .leading, spacing: 8) {
-                Text("GitHub URL (Optional)")
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                
-                TextField("https://github.com/username", text: $githubUrl)
-                    .textFieldStyle(CustomTextFieldStyle())
-                    .textContentType(.URL)
-                    .keyboardType(.URL)
-                    .autocapitalization(.none)
-            }
+            SignUpInputCard(label: "LINKEDIN (OPTIONAL)", icon: "link", text: $linkedinUrl, placeholder: "linkedin.com/in/...", contentType: .URL, keyboardType: .URL)
             
-            // LinkedIn URL
-            VStack(alignment: .leading, spacing: 8) {
-                Text("LinkedIn URL (Optional)")
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                
-                TextField("https://linkedin.com/in/username", text: $linkedinUrl)
-                    .textFieldStyle(CustomTextFieldStyle())
-                    .textContentType(.URL)
-                    .keyboardType(.URL)
-                    .autocapitalization(.none)
-            }
-            
-            Text("* Required fields")
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            SignUpInputCard(label: "GITHUB (OPTIONAL)", icon: "link", text: $githubUrl, placeholder: "github.com/...", contentType: .URL, keyboardType: .URL)
         }
     }
     
-    private var step3InterestsTech: some View {
-        VStack(spacing: 24) {
-            // Interests Section
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Interests (Optional)")
-                    .font(.headline)
-                    .fontWeight(.semibold)
+    // MARK: - Step 3: Skills & Interests (Premium Redesign)
+    private var step3View: some View {
+        VStack(spacing: 32) {
+            // 1. INTERESTS (Orange Theme)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("INTERESTS")
+                        .font(.caption).fontWeight(.black).foregroundStyle(.secondary).tracking(1)
+                    Spacer()
+                    if !selectedInterests.isEmpty {
+                        Text("\(selectedInterests.count) selected").font(.caption).bold().foregroundStyle(.orange)
+                    }
+                }
+                .padding(.horizontal, 12)
                 
-                Text("Select topics you're interested in")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                
-                FlowLayout(spacing: 8) {
-                    ForEach(availableInterests, id: \.self) { interest in
-                        InterestChip(
-                            title: interest,
-                            isSelected: selectedInterests.contains(interest)
-                        ) {
-                            if selectedInterests.contains(interest) {
-                                selectedInterests.removeAll { $0 == interest }
-                            } else {
-                                selectedInterests.append(interest)
+                VStack(spacing: 16) {
+                    // Selected Chips
+                    if !selectedInterests.isEmpty {
+                        FlowLayout(spacing: 8) {
+                            ForEach(selectedInterests, id: \.self) { item in
+                                Button { withAnimation { selectedInterests.removeAll { $0 == item } } } label: {
+                                    HStack(spacing: 4) {
+                                        Text(item).font(.subheadline).bold()
+                                        Image(systemName: "xmark").font(.caption).bold()
+                                    }
+                                    .padding(.horizontal, 12).padding(.vertical, 8)
+                                    .background(Color.orange).foregroundStyle(.white).clipShape(Capsule())
+                                }
+                            }
+                        }
+                    }
+                    
+                    // Quick Add Suggestions
+                    FlowLayout(spacing: 8) {
+                        ForEach(availableInterests.filter { !selectedInterests.contains($0) }.prefix(6), id: \.self) { item in
+                            Button { withAnimation { selectedInterests.append(item) } } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "plus").font(.caption).bold()
+                                    Text(item).font(.subheadline).bold()
+                                }
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .background(Color.orange.opacity(0.1)).foregroundStyle(.orange).clipShape(Capsule())
                             }
                         }
                     }
                 }
+                .padding(20)
+                .background(Color.white)
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+                .shadow(color: Color.black.opacity(0.05), radius: 10)
             }
             
-            Divider()
-            
-            // Tech Stack Section
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Tech Stack (Optional)")
-                    .font(.headline)
-                    .fontWeight(.semibold)
+            // 2. TECH STACK (Blue Theme)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("TECH STACK")
+                        .font(.caption).fontWeight(.black).foregroundStyle(.secondary).tracking(1)
+                    Spacer()
+                    if !techStack.isEmpty {
+                        Text("\(techStack.count) selected").font(.caption).bold().foregroundStyle(.blue)
+                    }
+                }
+                .padding(.horizontal, 12)
                 
-                Text("Select your technical skills")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                
-                FlowLayout(spacing: 8) {
-                    ForEach(availableTechStack, id: \.self) { tech in
-                        InterestChip(
-                            title: tech,
-                            isSelected: selectedTechStack.contains(tech)
-                        ) {
-                            if selectedTechStack.contains(tech) {
-                                selectedTechStack.removeAll { $0 == tech }
-                            } else {
-                                selectedTechStack.append(tech)
+                VStack(spacing: 16) {
+                    // Selected Chips
+                    if !techStack.isEmpty {
+                        FlowLayout(spacing: 8) {
+                            ForEach(techStack, id: \.self) { item in
+                                Button { withAnimation { techStack.removeAll { $0 == item } } } label: {
+                                    HStack(spacing: 4) {
+                                        Text(item).font(.subheadline).bold()
+                                        Image(systemName: "xmark").font(.caption).bold()
+                                    }
+                                    .padding(.horizontal, 12).padding(.vertical, 8)
+                                    .background(Color.blue).foregroundStyle(.white).clipShape(Capsule())
+                                }
+                            }
+                        }
+                    }
+                    
+                    // Quick Add (Common Tech)
+                    let commonTech = ["Swift", "Python", "React", "Node.js", "Flutter", "Kotlin", "AWS", "Figma"]
+                    FlowLayout(spacing: 8) {
+                        ForEach(commonTech.filter { !techStack.contains($0) }, id: \.self) { item in
+                            Button { withAnimation { techStack.append(item) } } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "plus").font(.caption).bold()
+                                    Text(item).font(.subheadline).bold()
+                                }
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .background(Color.blue.opacity(0.1)).foregroundStyle(.blue).clipShape(Capsule())
                             }
                         }
                     }
                 }
+                .padding(20)
+                .background(Color.white)
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+                .shadow(color: Color.black.opacity(0.05), radius: 10)
             }
-            
-            Text("You can skip this step and update later in your profile")
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.top, 8)
         }
     }
     
-    private var stepTitle: String {
-        switch currentStep {
-        case 1: return "Step 1: Basic Information"
-        case 2: return "Step 2: Contact & Profile"
-        case 3: return "Step 3: Interests & Skills"
-        default: return "Join ThriveUp today"
-        }
-    }
-    
+    // Validation
     private var isStepValid: Bool {
         switch currentStep {
+        case 1: 
+            return isStep1FormFilled && isEmailVerified
+        case 2: return !phoneNumber.isEmpty && !college.isEmpty
+        case 3: return true
+        default: return false
+        }
+    }
+    
+    private var isStep1FormFilled: Bool {
+        !name.isEmpty && !email.isEmpty && isCollegeEmail(email) && password.count >= 6 && password == confirmPassword && agreedToTerms
+    }
+    
+    private var isButtonEnabled: Bool {
+        switch currentStep {
         case 1:
-            return !name.isEmpty &&
-                   !email.isEmpty &&
-                   email.isValidEmail &&
-                   isCollegeEmail(email) &&
-                   password.count >= 6 &&
-                   password == confirmPassword &&
-                   agreedToTerms &&
-                   isEmailVerified
-        case 2:
-            return !phoneNumber.isEmpty && phoneNumber.count >= 10 && !college.isEmpty
-        case 3:
-            return true // Interests and tech stack are optional
-        default:
-            return false
+            // Allow Verify click if form is filled, even if not yet verified
+            if !isEmailVerified { return isStep1FormFilled }
+            return isStep1FormFilled && isEmailVerified
+        case 2: return !phoneNumber.isEmpty && !college.isEmpty
+        case 3: return true
+        default: return false
         }
     }
     
     private func isCollegeEmail(_ email: String) -> Bool {
         guard email.contains("@") else { return false }
-        let lowercaseEmail = email.lowercased()
-        // Check for common educational domains
-        return lowercaseEmail.contains(".edu") || 
-               lowercaseEmail.contains(".ac.") ||
-               lowercaseEmail.contains("@srmist.") ||
-               lowercaseEmail.contains("@vit.") ||
-               lowercaseEmail.contains("@iiit") ||
-               lowercaseEmail.contains("@nit") ||
-               lowercaseEmail.contains("@iit")
+        let low = email.lowercased()
+        return low.contains(".edu") || low.contains(".ac") || low.contains("srm") || low.contains("vit")
     }
+}
+
+// MARK: - Helpers
+
+struct SignUpInputCard: View {
+    let label: String
+    let icon: String
+    @Binding var text: String
+    let placeholder: String
+    var contentType: UITextContentType? = nil
+    var keyboardType: UIKeyboardType = .default
     
-    // MARK: - Email Verification UI
-    
-    private var emailVerificationStatus: some View {
-        VStack(spacing: 12) {
-            if isEmailVerified {
-                HStack(spacing: 8) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(.green)
-                    Text("Email Verified")
-                        .font(.subheadline)
-                        .foregroundColor(.green)
-                }
-                .padding()
-                .frame(maxWidth: .infinity)
-                .background(Color.green.opacity(0.1))
-                .cornerRadius(12)
-            } else if isCollegeEmail(email) && email.isValidEmail {
-                Button {
-                    showOTPVerification = true
-                } label: {
-                    HStack {
-                        Image(systemName: "envelope.badge.shield.half.filled")
-                        Text("Verify Email")
-                        Spacer()
-                        Image(systemName: "arrow.right")
-                    }
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                    .foregroundColor(.white)
-                    .padding()
-                    .background(Color.brandPrimary)
-                    .cornerRadius(12)
-                }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            // Organizer Pill Label
+            Text(label)
+                .font(.system(size: 11, weight: .heavy))
+                .tracking(1)
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Color(uiColor: .systemGray5))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+            
+            HStack {
+                Image(systemName: icon).foregroundStyle(.orange)
+                TextField(placeholder, text: $text)
+                    .font(.system(size: 18, weight: .semibold)) // Increased font weight
+                    .textContentType(contentType)
+                    .keyboardType(keyboardType)
+                    .autocapitalization(.none)
             }
         }
-        .padding(.horizontal)
-        .sheet(isPresented: $showOTPVerification) {
-            OTPVerificationView(
-                email: email,
-                sentOTP: $sentOTP,
-                isVerified: $isEmailVerified,
-                onDismiss: {
-                    showOTPVerification = false
-                }
-            )
-            .presentationDetents([.height(450)])
-            .presentationDragIndicator(.visible)
-        }
-    }
-    
-    // MARK: - Helper Functions
-    
-    private func sendOTP() async {
-        isSendingOTP = true
-        
-        // Generate 6-digit OTP
-        let otp = String(format: "%06d", Int.random(in: 100000...999999))
-        sentOTP = otp
-        otpSentTime = Date()
-        
-        // In production, send OTP via email service (SendGrid, AWS SES, etc.)
-        // For now, we'll just print it (you can implement actual email sending)
-        print("📧 OTP sent to \(email): \(otp)")
-        
-        // Simulate network delay
-        try? await Task.sleep(nanoseconds: 1_000_000_000)
-        
-        isSendingOTP = false
+        .padding(24) // Increased padding
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 24))
+        .shadow(color: Color.black.opacity(0.05), radius: 10)
     }
 }
 
 // MARK: - OTP Verification View
-
 struct OTPVerificationView: View {
     let email: String
     @Binding var sentOTP: String
     @Binding var isVerified: Bool
-    let onDismiss: () -> Void
+    var onDismiss: () -> Void
     
-    @State private var otpCode = ""
-    @State private var isVerifying = false
-    @State private var isSending = false
-    @State private var errorMessage = ""
-    @State private var showError = false
-    @State private var otpSentTime: Date?
-    @State private var timeRemaining = 300 // 5 minutes
-    @State private var timer: Timer?
+    @EnvironmentObject var authViewModel: AuthViewModel
+    @State private var otpInput = ""
+    @State private var isLoading = false
+    @State private var errorMessage: String?
+    @FocusState private var isFocused: Bool
     
     var body: some View {
         NavigationStack {
-            VStack(spacing: 24) {
+            VStack(spacing: 32) {
                 // Header
-                VStack(spacing: 12) {
-                    Image(systemName: "envelope.badge.shield.half.filled")
-                        .font(.system(size: 60))
-                        .foregroundColor(.brandPrimary)
+                VStack(spacing: 8) {
+                    Text("Check Your\nInbox!")
+                        .font(.system(size: 34, weight: .black))
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.black)
+                        .padding(.top, 20)
                     
-                    Text("Verify Your Email")
-                        .font(.title2)
-                        .fontWeight(.bold)
-                    
-                    Text("We'll send a verification code to")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                    
-                    Text(email)
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                        .foregroundColor(.brandPrimary)
+                    Text("We sent a code to \(email)")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color(uiColor: .systemGray6))
+                        .clipShape(Capsule())
                 }
-                .padding(.top, 20)
                 
-                // Send OTP Button
-                if sentOTP.isEmpty {
-                    Button {
-                        Task {
-                            await sendOTP()
-                        }
-                    } label: {
-                        HStack {
-                            if isSending {
-                                ProgressView()
-                                    .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                            } else {
-                                Image(systemName: "paperplane.fill")
-                                Text("Send Verification Code")
+                // 6-Digit Input
+                ZStack {
+                    // Hidden TextField for input handling
+                    TextField("", text: $otpInput)
+                        .keyboardType(.numberPad)
+                        .textContentType(.oneTimeCode)
+                        .focused($isFocused)
+                        .opacity(0)
+                        .onChange(of: otpInput) { newValue in
+                            if newValue.count > 6 {
+                                otpInput = String(newValue.prefix(6))
                             }
                         }
-                        .font(.headline)
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .background(Color.brandPrimary)
-                        .cornerRadius(12)
-                    }
-                    .disabled(isSending)
-                    .padding(.horizontal)
-                } else {
-                    // OTP Input
-                    VStack(spacing: 16) {
-                        Text("Enter the 6-digit code")
-                            .font(.headline)
-                        
-                        TextField("000000", text: $otpCode)
-                            .font(.title2)
-                            .fontWeight(.bold)
-                            .multilineTextAlignment(.center)
-                            .keyboardType(.numberPad)
-                            .frame(height: 60)
-                            .padding(.horizontal)
-                            .background(Color(.systemGray6))
-                            .cornerRadius(12)
-                            .onChange(of: otpCode) { newValue in
-                                // Limit to 6 digits
-                                if newValue.count > 6 {
-                                    otpCode = String(newValue.prefix(6))
+                    
+                    // Visible Boxes
+                    HStack(spacing: 12) {
+                        ForEach(0..<6, id: \.self) { index in
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 16)
+                                    .fill(Color.white)
+                                    .shadow(color: Color.black.opacity(0.05), radius: 5, y: 2)
+                                
+                                RoundedRectangle(cornerRadius: 16)
+                                    .stroke(otpInput.count > index ? Color.orange : Color(uiColor: .systemGray5), lineWidth: 2)
+                                
+                                if otpInput.count > index {
+                                    let charIndex = otpInput.index(otpInput.startIndex, offsetBy: index)
+                                    Text(String(otpInput[charIndex]))
+                                        .font(.system(size: 28, weight: .bold))
+                                        .foregroundStyle(.black)
+                                        .transition(.scale)
                                 }
                             }
-                        
-                        // Timer
-                        if let sentTime = otpSentTime {
-                            Text("Code expires in \(formatTime(timeRemaining))")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
+                            .frame(width: 48, height: 60)
                         }
-                        
-                        // Verify Button
-                        Button {
-                            verifyOTP()
-                        } label: {
-                            HStack {
-                                if isVerifying {
-                                    ProgressView()
-                                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                                } else {
-                                    Image(systemName: "checkmark.shield.fill")
-                                    Text("Verify Code")
-                                }
-                            }
-                            .font(.headline)
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 16)
-                            .background(otpCode.count == 6 ? Color.brandPrimary : Color.gray)
-                            .cornerRadius(12)
-                        }
-                        .disabled(otpCode.count != 6 || isVerifying)
-                        
-                        // Resend Button
-                        Button {
-                            Task {
-                                await resendOTP()
-                            }
-                        } label: {
-                            Text("Didn't receive code? Resend")
-                                .font(.subheadline)
-                                .foregroundColor(.brandPrimary)
-                        }
-                        .disabled(isSending)
                     }
-                    .padding(.horizontal)
+                }
+                .onTapGesture {
+                    isFocused = true
+                }
+                
+                if let error = errorMessage {
+                    HStack {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                        Text(error)
+                    }
+                    .font(.caption)
+                    .fontWeight(.bold)
+                    .foregroundStyle(.red)
                 }
                 
                 Spacer()
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button {
-                        stopTimer()
+                
+                // Verify Button (Black Card)
+                Button {
+                    let generator = UIImpactFeedbackGenerator(style: .medium)
+                    generator.impactOccurred()
+                    isLoading = true
+                    
+                    if authViewModel.verifyOTP(otpInput) {
+                        isVerified = true
+                        isLoading = false
                         onDismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundColor(.gray)
+                    } else {
+                        isLoading = false
+                        errorMessage = "Invalid Code. Please try again."
+                        let errorGen = UINotificationFeedbackGenerator()
+                        errorGen.notificationOccurred(.error)
                     }
+                } label: {
+                    HStack {
+                        Text("VERIFY EMAIL")
+                            .font(.system(size: 18, weight: .heavy))
+                            .foregroundStyle(.white)
+                        
+                        Spacer()
+                        
+                        if isLoading {
+                            ProgressView().tint(.white)
+                        } else {
+                            Image(systemName: "arrow.right")
+                                .font(.system(size: 24, weight: .bold))
+                                .foregroundStyle(otpInput.count == 6 ? .white : .white.opacity(0.5))
+                                .padding(12)
+                                .background(otpInput.count == 6 ? Color.orange : Color.white.opacity(0.1))
+                                .clipShape(Circle())
+                        }
+                    }
+                    .padding(24)
+                    .background(Color.black)
+                    .clipShape(RoundedRectangle(cornerRadius: 32))
+                    .shadow(color: Color.black.opacity(0.2), radius: 15, x: 0, y: 8)
+                }
+                .disabled(otpInput.count != 6 || isLoading)
+                .opacity(otpInput.count == 6 ? 1 : 0.6)
+                
+                // Resend Link
+                Button {
+                    Task {
+                        try? await authViewModel.sendOTP(to: email)
+                        isFocused = true
+                    }
+                } label: {
+                    Text("Didn't receive it? **Resend Code**")
+                        .font(.system(size: 14))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.bottom, 20)
+            }
+            .padding(24)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { onDismiss() }
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.black)
                 }
             }
-            .alert("Error", isPresented: $showError) {
-                Button("OK", role: .cancel) { }
-            } message: {
-                Text(errorMessage)
-            }
-            .onDisappear {
-                stopTimer()
+            .onAppear {
+                isFocused = true
             }
         }
-    }
-    
-    private func sendOTP() async {
-        isSending = true
-        errorMessage = ""
-        
-        // Generate 6-digit OTP
-        let otp = String(format: "%06d", Int.random(in: 100000...999999))
-        sentOTP = otp
-        otpSentTime = Date()
-        timeRemaining = 300
-        
-        // Start countdown timer
-        startTimer()
-        
-        // Development Mode: Show OTP in console for testing
-        print("🔐 DEVELOPMENT OTP: \(otp)")
-        print("📧 Attempting to send to: \(email)")
-        
-        // Send OTP via email service (Production)
-        do {
-            // Using Brevo - Free tier: 300 emails/day
-            try await EmailService.shared.sendOTPViaBrevo(to: email, otp: otp)
-            print("✅ OTP sent to \(email)")
-        } catch {
-            // For development: Show OTP in error message if email fails
-            print("❌ Error sending OTP: \(error.localizedDescription)")
-            print("💡 DEVELOPMENT MODE: Use this OTP from console: \(otp)")
-            
-            // Show helpful error message with OTP for development
-            errorMessage = "Email delivery failed. For development, use OTP from console: \(otp)"
-            showError = true
-            
-            // Don't reset sentOTP - allow user to continue with the generated OTP
-            // sentOTP = ""
-            // stopTimer()
-        }
-        
-        isSending = false
-    }
-    
-    private func resendOTP() async {
-        otpCode = ""
-        sentOTP = ""
-        stopTimer()
-        await sendOTP()
-    }
-    
-    private func verifyOTP() {
-        isVerifying = true
-        
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-            if otpCode == sentOTP {
-                isVerified = true
-                stopTimer()
-                onDismiss()
-            } else {
-                errorMessage = "Invalid verification code. Please try again."
-                showError = true
-                otpCode = ""
-            }
-            isVerifying = false
-        }
-    }
-    
-    private func startTimer() {
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
-            if timeRemaining > 0 {
-                timeRemaining -= 1
-            } else {
-                stopTimer()
-                errorMessage = "Verification code expired. Please request a new one."
-                showError = true
-                sentOTP = ""
-                otpSentTime = nil
-            }
-        }
-    }
-    
-    private func stopTimer() {
-        timer?.invalidate()
-        timer = nil
-    }
-    
-    private func formatTime(_ seconds: Int) -> String {
-        let minutes = seconds / 60
-        let remainingSeconds = seconds % 60
-        return String(format: "%d:%02d", minutes, remainingSeconds)
-    }
-}
-
-#Preview {
-    NavigationStack {
-        SignUpView()
-            .environmentObject(AuthViewModel())
     }
 }

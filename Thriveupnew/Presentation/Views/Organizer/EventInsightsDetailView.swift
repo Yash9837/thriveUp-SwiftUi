@@ -2,7 +2,7 @@
 //  EventInsightsDetailView.swift
 //  ThriveUp
 //
-//  Created on 12/13/25.
+//  Premium Bento Grid Design (EventDetailView Inspired)
 //
 
 import SwiftUI
@@ -17,174 +17,265 @@ struct EventInsightsDetailView: View {
     @State private var registrations: [RegistrationModel] = []
     @State private var isLoading = true
     @State private var showScanner = false
+    @State private var animateEntry = false
+    @State private var scrollOffset: CGFloat = 0
     
-    var totalRegistrations: Int {
-        registrations.count
-    }
-    
-    var confirmedAttendees: Int {
-        registrations.filter { $0.status == "confirmed" }.count
-    }
-    
-    var pendingRegistrations: Int {
-        registrations.filter { $0.status == "pending" }.count
-    }
+    var totalRegistrations: Int { registrations.count }
+    var confirmedAttendees: Int { registrations.filter { $0.status == "confirmed" }.count }
+    var pendingRegistrations: Int { registrations.filter { $0.status == "pending" }.count }
+    var rate: Int { totalRegistrations > 0 ? Int((Double(confirmedAttendees) / Double(totalRegistrations)) * 100) : 0 }
     
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 24) {
-                    // Event Header
-                    eventHeader
+        ZStack {
+            // MARK: - Canvas Background
+            Color(uiColor: .systemGroupedBackground)
+                .ignoresSafeArea()
+            
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 0) {
                     
-                    // Stats Cards
-                    statsGrid
-                    
-                    // Registrations List
-                    registrationsList
-                }
-                .padding()
-            }
-            .navigationTitle("Event Insights")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button {
-                        showScanner = true
-                    } label: {
-                        Label("Scan QR", systemImage: "qrcode.viewfinder")
-                    }
-                }
-                
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Done") {
-                        dismiss()
-                    }
-                }
-            }
-            .task {
-                await loadRegistrations()
-            }
-            .sheet(isPresented: $showScanner) {
-                QRCodeScannerView(event: event)
-            }
-        }
-    }
-    
-    // MARK: - Event Header
-    
-    private var eventHeader: some View {
-        VStack(spacing: 12) {
-            Rectangle()
-                .fill(Color(.systemGray5))
-                .frame(height: 150)
-                .overlay(
-                    AsyncImage(url: URL(string: event.imageName)) { phase in
-                        switch phase {
-                        case .success(let image):
-                            image
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                                .frame(height: 150)
-                                .clipped()
-                        case .failure, .empty:
-                            Image(systemName: "photo")
-                                .foregroundColor(.secondary)
-                                .font(.largeTitle)
-                        @unknown default:
-                            EmptyView()
+                    // MARK: - 1. Immersive Hero (Like EventDetailView)
+                    ZStack(alignment: .bottomLeading) {
+                        Color.white
+                        
+                        // Image
+                        GeometryReader { geo in
+                            if let url = URL(string: event.imageName) {
+                                AsyncImage(url: url) { image in
+                                    image.resizable()
+                                        .aspectRatio(contentMode: .fill)
+                                        .frame(width: geo.size.width, height: geo.size.height)
+                                        .clipped()
+                                } placeholder: {
+                                    Rectangle().fill(Color.gray.opacity(0.1))
+                                }
+                            } else {
+                                Rectangle().fill(Color.gray.opacity(0.1))
+                            }
                         }
+                        
+                        // Deep Gradient
+                        LinearGradient(colors: [.black.opacity(0.8), .clear], startPoint: .bottom, endPoint: .center)
+                        
+                        // Event Info Overlay
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("INSIGHTS")
+                                .font(.system(size: 12, weight: .heavy))
+                                .tracking(1)
+                                .foregroundStyle(Color.orange)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(Color.black.opacity(0.6))
+                                .clipShape(Capsule())
+                            
+                            Text(event.title)
+                                .font(.system(size: 32, weight: .black))
+                                .foregroundStyle(.white)
+                                .lineLimit(2)
+                                .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
+                            
+                            HStack {
+                                Image(systemName: "mappin.and.ellipse")
+                                    .foregroundStyle(.white.opacity(0.9))
+                                Text(event.location)
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(.white.opacity(0.95))
+                            }
+                        }
+                        .padding(24)
+                        .padding(.bottom, 20)
                     }
-                )
-                .cornerRadius(12)
-            
-            Text(event.title)
-                .font(.title2)
-                .fontWeight(.bold)
-                .multilineTextAlignment(.center)
-            
-            HStack(spacing: 16) {
-                Label(event.date, systemImage: "calendar")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                
-                Label(event.location, systemImage: "mappin.circle")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
+                    .frame(height: 350)
+                    .overlay(alignment: .topTrailing) {
+                        Button {
+                            dismiss()
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 36, height: 36)
+                                .background(.thinMaterial)
+                                .clipShape(Circle())
+                                .shadow(color: Color.black.opacity(0.1), radius: 10, x: 0, y: 5)
+                        }
+                        .padding(.trailing, 20)
+                        .padding(.top, 60)
+                    }
+                    
+                    // MARK: - 2. Bento Content
+                    VStack(spacing: 24) {
+                        
+                        // MARK: - Bento Stats Grid (Asymmetric)
+                        HStack(spacing: 14) {
+                            // LEFT: Main Registrations Card
+                            ZStack(alignment: .bottomLeading) {
+                                // Background icon
+                                GeometryReader { geo in
+                                    Image(systemName: "person.3.fill")
+                                        .font(.system(size: 50))
+                                        .foregroundStyle(.white.opacity(0.15))
+                                        .offset(x: geo.size.width - 70, y: 15)
+                                }
+                                
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text("\(totalRegistrations)")
+                                        .font(.system(size: 42, weight: .black))
+                                        .foregroundStyle(.white)
+                                    
+                                    Text("REGISTERED")
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundStyle(.white.opacity(0.8))
+                                }
+                                .padding(18)
+                            }
+                            .frame(height: 190)
+                            .background(
+                                LinearGradient(colors: [.orange, .orange.opacity(0.85)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                            )
+                            .clipShape(RoundedRectangle(cornerRadius: 24))
+                            .shadow(color: .orange.opacity(0.3), radius: 8, x: 0, y: 4)
+                            
+                            // RIGHT: 2 Stacked Cards
+                            VStack(spacing: 10) {
+                                BentoStatCard(
+                                    value: "\(confirmedAttendees)",
+                                    label: "CHECKED IN",
+                                    icon: "checkmark.circle.fill",
+                                    bgColor: .green,
+                                    textColor: .white,
+                                    height: 90,
+                                    isQuirky: false
+                                )
+                                
+                                BentoStatCard(
+                                    value: "\(pendingRegistrations)",
+                                    label: "PENDING",
+                                    icon: "clock.fill",
+                                    bgColor: .blue,
+                                    textColor: .white,
+                                    height: 90,
+                                    isQuirky: false
+                                )
+                            }
+                            .frame(width: 130)
+                        }
+                        
+                        // MARK: - Registrations Card (Like ABOUT Card)
+                        VStack(alignment: .leading, spacing: 16) {
+                            HStack {
+                                Text("ATTENDEES")
+                                    .font(.system(size: 12, weight: .heavy))
+                                    .tracking(1)
+                                    .foregroundStyle(Color.black)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(Color.black.opacity(0.1))
+                                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                                
+                                Spacer()
+                                
+                                Text("\(registrations.count) total")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            
+                            if isLoading {
+                                HStack {
+                                    Spacer()
+                                    ProgressView()
+                                    Spacer()
+                                }
+                                .padding(.vertical, 40)
+                            } else if registrations.isEmpty {
+                                VStack(spacing: 12) {
+                                    Image(systemName: "person.crop.circle.badge.questionmark")
+                                        .font(.system(size: 40))
+                                        .foregroundStyle(.gray.opacity(0.4))
+                                    Text("No registrations yet")
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 30)
+                            } else {
+                                VStack(spacing: 8) {
+                                    ForEach(registrations.prefix(5)) { registration in
+                                        InsightRegistrationRow(registration: registration)
+                                    }
+                                    
+                                    if registrations.count > 5 {
+                                        Text("+ \(registrations.count - 5) more")
+                                            .font(.system(size: 13, weight: .medium))
+                                            .foregroundStyle(.secondary)
+                                            .padding(.top, 8)
+                                    }
+                                }
+                            }
+                        }
+                        .padding(24)
+                        .background(Color.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 32))
+                        .shadow(color: Color.black.opacity(0.05), radius: 15, x: 0, y: 8)
+                        
+                        Spacer(minLength: 120)
+                    }
+                    .padding(.top, 24)
+                    .padding(.horizontal, 20)
+                    .offset(y: animateEntry ? 0 : 50)
+                    .opacity(animateEntry ? 1 : 0)
+                }
             }
-        }
-    }
-    
-    // MARK: - Stats Grid
-    
-    private var statsGrid: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-            EventStatCard(
-                title: "Total Registrations",
-                value: "\(totalRegistrations)",
-                icon: "person.3.fill",
-                color: .blue
-            )
+            .ignoresSafeArea(edges: .top)
             
-            EventStatCard(
-                title: "Confirmed",
-                value: "\(confirmedAttendees)",
-                icon: "checkmark.circle.fill",
-                color: .green
-            )
-            
-            EventStatCard(
-                title: "Pending",
-                value: "\(pendingRegistrations)",
-                icon: "clock.fill",
-                color: .orange
-            )
-            
-            EventStatCard(
-                title: "Attendance Rate",
-                value: totalRegistrations > 0 ? "\(Int((Double(confirmedAttendees) / Double(totalRegistrations)) * 100))%" : "0%",
-                icon: "chart.bar.fill",
-                color: .purple
-            )
-        }
-    }
-    
-    // MARK: - Registrations List
-    
-    private var registrationsList: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Registrations")
-                    .font(.headline)
-                    .fontWeight(.semibold)
-                
+            // MARK: - Floating Action Button (Like EventDetailView)
+            VStack {
                 Spacer()
                 
-                Text("\(registrations.count) total")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-            }
-            
-            if isLoading {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .padding()
-            } else if registrations.isEmpty {
-                VStack(spacing: 12) {
-                    Image(systemName: "person.crop.circle.badge.questionmark")
-                        .font(.system(size: 50))
-                        .foregroundColor(.secondary)
-                    Text("No registrations yet")
-                        .foregroundColor(.secondary)
+                Button {
+                    let generator = UIImpactFeedbackGenerator(style: .heavy)
+                    generator.impactOccurred()
+                    showScanner = true
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("CHECK-IN")
+                                .font(.system(size: 14, weight: .heavy))
+                                .tracking(1)
+                                .foregroundStyle(.white.opacity(0.8))
+                            
+                            Text("Scan QR Code")
+                                .font(.system(size: 24, weight: .bold))
+                                .foregroundStyle(.white)
+                        }
+                        
+                        Spacer()
+                        
+                        Image(systemName: "qrcode.viewfinder")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundStyle(.black)
+                            .padding(12)
+                            .background(Color.white)
+                            .clipShape(Circle())
+                    }
+                    .padding(24)
+                    .background(Color.black)
+                    .clipShape(RoundedRectangle(cornerRadius: 32))
+                    .shadow(color: Color.black.opacity(0.3), radius: 15, x: 0, y: 8)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 40)
-            } else {
-                ForEach(registrations) { registration in
-                    DetailedRegistrationCard(registration: registration)
-                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 20)
+                .offset(y: animateEntry ? 0 : 100)
+                .opacity(animateEntry ? 1 : 0)
             }
+        }
+        .task { await loadRegistrations() }
+        .onAppear {
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) {
+                animateEntry = true
+            }
+        }
+        .sheet(isPresented: $showScanner) {
+            QRCodeScannerView(event: event)
         }
     }
     
@@ -200,280 +291,53 @@ struct EventInsightsDetailView: View {
     }
 }
 
-// MARK: - Stat Card (Local)
-
-struct EventStatCard: View {
-    let title: String
-    let value: String
-    let icon: String
-    let color: Color
-    
-    var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: icon)
-                .font(.title2)
-                .foregroundColor(color)
-            
-            Text(value)
-                .font(.title)
-                .fontWeight(.bold)
-            
-            Text(title)
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding()
-        .background(color.opacity(0.1))
-        .cornerRadius(12)
-    }
-}
-
 // MARK: - Registration Row
 
-struct RegistrationRow: View {
+struct InsightRegistrationRow: View {
     let registration: RegistrationModel
+    
+    private var statusColor: Color {
+        switch registration.status ?? "pending" {
+        case "confirmed": return .green
+        case "pending": return .orange
+        case "cancelled": return .red
+        default: return .gray
+        }
+    }
     
     var body: some View {
         HStack(spacing: 12) {
             Circle()
-                .fill(statusColor.opacity(0.2))
+                .fill(statusColor.opacity(0.15))
                 .frame(width: 40, height: 40)
                 .overlay(
-                    Image(systemName: statusIcon)
-                        .foregroundColor(statusColor)
+                    Text(registration.userName.prefix(1).uppercased())
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(statusColor)
                 )
             
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(registration.userName)
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.primary)
                 
                 Text(registration.userEmail)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                
-                Text(registrationDate)
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
             
             Spacer()
             
-            Text((registration.status ?? "pending").capitalized)
-                .font(.caption)
-                .fontWeight(.medium)
-                .foregroundColor(statusColor)
+            Text((registration.status ?? "pending").uppercased())
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(statusColor)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(statusColor.opacity(0.1))
-                .cornerRadius(8)
+                .background(statusColor.opacity(0.12))
+                .clipShape(Capsule())
         }
-        .padding()
-        .background(Color(.systemGray6))
-        .cornerRadius(12)
-    }
-    
-    private var statusColor: Color {
-        switch registration.status ?? "pending" {
-        case "confirmed": return .green
-        case "pending": return .orange
-        case "cancelled": return .red
-        default: return .gray
-        }
-    }
-    
-    private var statusIcon: String {
-        switch registration.status ?? "pending" {
-        case "confirmed": return "checkmark.circle.fill"
-        case "pending": return "clock.fill"
-        case "cancelled": return "xmark.circle.fill"
-        default: return "person.fill"
-        }
-    }
-    
-    private var registrationDate: String {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
-        return formatter.string(from: registration.registeredAt)
-    }
-}
-
-// MARK: - Detailed Registration Card
-
-struct DetailedRegistrationCard: View {
-    let registration: RegistrationModel
-    @State private var isExpanded = false
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Header - Always Visible
-            Button(action: { withAnimation { isExpanded.toggle() } }) {
-                HStack(spacing: 12) {
-                    Circle()
-                        .fill(statusColor.opacity(0.2))
-                        .frame(width: 50, height: 50)
-                        .overlay(
-                            Text(registration.userName.prefix(1).uppercased())
-                                .font(.system(size: 20, weight: .semibold))
-                                .foregroundColor(statusColor)
-                        )
-                    
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(registration.userName)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(.primary)
-                        
-                        Text(registration.userEmail)
-                            .font(.system(size: 13))
-                            .foregroundColor(.secondary)
-                    }
-                    
-                    Spacer()
-                    
-                    VStack(alignment: .trailing, spacing: 4) {
-                        Text((registration.status ?? "pending").capitalized)
-                            .font(.caption)
-                            .fontWeight(.semibold)
-                            .foregroundColor(statusColor)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(statusColor.opacity(0.15))
-                            .cornerRadius(8)
-                        
-                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                }
-                .padding()
-            }
-            .buttonStyle(.plain)
-            
-            // Expanded Details
-            if isExpanded {
-                VStack(alignment: .leading, spacing: 12) {
-                    Divider()
-                    
-                    // User Details Grid
-                    VStack(alignment: .leading, spacing: 10) {
-                        if let contactNumber = registration.contactNumber {
-                            RegistrationDetailRow(icon: "phone.fill", title: "Contact", value: contactNumber)
-                        }
-                        
-                        if let course = registration.course {
-                            RegistrationDetailRow(icon: "book.fill", title: "Course", value: course)
-                        }
-                        
-                        if let department = registration.department {
-                            RegistrationDetailRow(icon: "building.2.fill", title: "Department", value: department)
-                        }
-                        
-                        if let year = registration.yearOfStudy {
-                            RegistrationDetailRow(icon: "graduationcap.fill", title: "Year", value: year)
-                        }
-                        
-                        if let section = registration.section {
-                            RegistrationDetailRow(icon: "rectangle.3.group.fill", title: "Section", value: section)
-                        }
-                        
-                        if let regNo = registration.registrationNo {
-                            RegistrationDetailRow(icon: "number", title: "Reg. No.", value: regNo)
-                        }
-                        
-                        if let collegeEmail = registration.collegeEmailID {
-                            RegistrationDetailRow(icon: "envelope.fill", title: "College Email", value: collegeEmail)
-                        }
-                        
-                        if let facultyAdvisor = registration.facultyAdvisor {
-                            RegistrationDetailRow(icon: "person.fill", title: "Faculty Advisor", value: facultyAdvisor)
-                        }
-                        
-                        if let faNumber = registration.faNumber {
-                            RegistrationDetailRow(icon: "phone.badge.plus.fill", title: "FA Number", value: faNumber)
-                        }
-                        
-                        if let specialization = registration.specialization {
-                            RegistrationDetailRow(icon: "star.fill", title: "Specialization", value: specialization)
-                        }
-                        
-                        Divider()
-                        
-                        // Registration Info
-                        HStack {
-                            Image(systemName: "calendar.badge.clock")
-                                .foregroundColor(.secondary)
-                                .font(.caption)
-                            Text("Registered: \(formattedDate)")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
-                        
-                        if let ticketNumber = registration.ticketNumber {
-                            HStack {
-                                Image(systemName: "ticket.fill")
-                                    .foregroundColor(.brandPrimary)
-                                    .font(.caption)
-                                Text("Ticket: \(ticketNumber)")
-                                    .font(.caption)
-                                    .foregroundColor(.brandPrimary)
-                                    .fontWeight(.medium)
-                            }
-                        }
-                    }
-                    .padding(.horizontal)
-                    .padding(.bottom, 12)
-                }
-            }
-        }
-        .background(Color(.systemBackground))
-        .cornerRadius(12)
-        .shadow(color: .black.opacity(0.05), radius: 4, x: 0, y: 2)
-    }
-    
-    private var statusColor: Color {
-        switch registration.status ?? "pending" {
-        case "confirmed": return .green
-        case "pending": return .orange
-        case "cancelled": return .red
-        default: return .gray
-        }
-    }
-    
-    private var formattedDate: String {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
-        return formatter.string(from: registration.registeredAt)
-    }
-}
-
-// MARK: - Registration Detail Row
-
-struct RegistrationDetailRow: View {
-    let icon: String
-    let title: String
-    let value: String
-    
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .font(.caption)
-                .foregroundColor(.brandPrimary)
-                .frame(width: 20)
-            
-            Text(title)
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .frame(width: 100, alignment: .leading)
-            
-            Text(value)
-                .font(.caption)
-                .foregroundColor(.primary)
-                .fontWeight(.medium)
-        }
+        .padding(.vertical, 6)
     }
 }
 

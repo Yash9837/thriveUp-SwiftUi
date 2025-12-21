@@ -7,6 +7,8 @@
 
 import SwiftUI
 import FirebaseCore
+import FirebaseFirestore
+import MapKit
 
 struct EventDetailView: View {
     
@@ -22,186 +24,352 @@ struct EventDetailView: View {
     @State private var isCheckingRegistration = true
     @State private var existingRegistration: RegistrationModel?
     @State private var showRegistrationDetails = false
+    @State private var animateEntry = false
+    @State private var isPressed = false
+    @State private var organizerPhotoURL: String?
+    @State private var scrollOffset: CGFloat = 0
     
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    // Header Image
-                    headerImage
-                    
-                    // Content
-                    VStack(alignment: .leading, spacing: 24) {
-                        // Title and Category
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text(event.category)
-                                .font(.caption)
-                                .fontWeight(.semibold)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(Color.brandPrimary)
-                                .foregroundColor(.white)
-                                .cornerRadius(20)
-                            
-                            Text(event.title)
-                                .font(.title)
-                                .fontWeight(.bold)
-                        }
+            ZStack {
+                // MARK: - Canvas Background
+                Color(uiColor: .systemGroupedBackground)
+                    .ignoresSafeArea()
+                
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 0) {
                         
-                        // Info Cards
-                        VStack(spacing: 12) {
-                            InfoRow(
-                                icon: "calendar",
-                                title: "Date & Time",
-                                value: "\(event.date) • \(event.time)"
-                            )
+                        // MARK: - 1. Immersive Hero (Top)
+                        ZStack(alignment: .bottomLeading) {
+                            Color.white
                             
-                            InfoRow(icon: "location.fill", title: "Location", value: event.location)
-                            
-                            InfoRow(icon: "person.fill", title: "Organizer", value: event.organizerName)
-                            
-                            // Type not available in current model; omit or derive from category if desired
-                            // InfoRow(icon: "ticket.fill", title: "Type", value: event.category)
-                        }
-                        .padding()
-                        .background(Color(.systemGray6))
-                        .cornerRadius(12)
-                        
-                        // Description
-                        if let description = event.description, !description.isEmpty {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("About Event")
-                                    .font(.headline)
-                                    .fontWeight(.semibold)
-                                
-                                Text(description)
-                                    .font(.body)
-                                    .foregroundColor(.secondary)
-                                    .lineSpacing(6)
-                            }
-                        }
-                        
-                        // Speakers
-                        if !event.speakers.isEmpty {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Text("Speakers")
-                                    .font(.headline)
-                                    .fontWeight(.semibold)
-                                
-                                ForEach(event.speakers) { speaker in
-                                    SpeakerRow(speaker: speaker)
+                            // Image
+                            GeometryReader { geo in
+                                if let url = URL(string: event.imageName) {
+                                    AsyncImage(url: url) { image in
+                                        image.resizable()
+                                            .aspectRatio(contentMode: .fill)
+                                            .frame(width: geo.size.width, height: geo.size.height)
+                                            .clipped()
+                                    } placeholder: {
+                                        Rectangle().fill(Color.gray.opacity(0.1))
+                                    }
+                                } else {
+                                    Rectangle().fill(Color.gray.opacity(0.1))
                                 }
                             }
+                            
+                            // Deep Gradient for Text Legibility
+                            LinearGradient(colors: [.black.opacity(0.7), .clear], startPoint: .bottom, endPoint: .center)
+                            
+                            // Event Info Overlay
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(event.category.uppercased())
+                                    .font(.system(size: 12, weight: .heavy))
+                                    .tracking(1)
+                                    .foregroundStyle(Color.orange)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(Color.black.opacity(0.6)) // Subtle but visible background
+                                    .clipShape(Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(Color.orange.opacity(0.5), lineWidth: 1)
+                                    )
+                                
+                                Text(event.title)
+                                    .font(.system(size: 36, weight: .black)) // Larger Title
+                                    .foregroundStyle(.white)
+                                    .lineLimit(3)
+                                    .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
+                                
+                                HStack {
+                                    Image(systemName: "mappin.and.ellipse")
+                                        .foregroundStyle(.white.opacity(0.9))
+                                    Text(event.location)
+                                        .font(.system(size: 16, weight: .semibold))
+                                        .foregroundStyle(.white.opacity(0.95))
+                                }
+                            }
+                            .padding(24)
+                            .padding(.bottom, 20) // Extra padding for rounded corner clearance
+                        }
+                        .frame(height: 450) // Taller, more dramatic
+                        .clipShape(Rectangle()) // Square as requested
+                        .shadow(color: Color.black.opacity(0.05), radius: 15, x: 0, y: 8)
+                        .background(
+                            GeometryReader { proxy in
+                                Color.clear.preference(
+                                    key: ScrollOffsetPreferenceKey.self,
+                                    value: proxy.frame(in: .named("scroll")).minY
+                                )
+                            }
+                        )
+                        .overlay(alignment: .topTrailing) {
+                            Button {
+                                dismiss()
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 18, weight: .bold))
+                                    .foregroundStyle(.primary)
+                                    .frame(width: 36, height: 36)
+                                    .background(.thinMaterial)
+                                    .clipShape(Circle())
+                                    .shadow(color: Color.black.opacity(0.1), radius: 10, x: 0, y: 5)
+                            }
+                            .padding(.trailing, 20)
+                            .padding(.top, 10 + (viewModel_safeAreaTop ?? 47)) // Match Sticky Header Top
                         }
                         
-                        // Tags
-                        if !event.tags.isEmpty {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Text("Tags")
-                                    .font(.headline)
-                                    .fontWeight(.semibold)
+                        // MARK: - 2. Content Body
+                        VStack(spacing: 24) {
+                            
+                            // Bento Stats Row (Create Event Style)
+                            EventScheduleRow(date: event.date, time: event.time)
+                            
+                            // Description Card
+                            VStack(alignment: .leading, spacing: 16) {
+                                HStack {
+                                    Text("ABOUT")
+                                        .font(.system(size: 12, weight: .heavy))
+                                        .tracking(1)
+                                        .foregroundStyle(Color.black)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background(Color.black.opacity(0.1))
+                                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                                    Spacer()
+                                }
                                 
-                                FlowLayout(spacing: 8) {
-                                    ForEach(event.tags, id: \.self) { tag in
-                                        Text("#\(tag)")
-                                            .font(.caption)
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 6)
-                                            .background(Color.brandPrimary.opacity(0.1))
-                                            .foregroundColor(.brandPrimary)
-                                            .cornerRadius(15)
+                                if let description = event.description, !description.isEmpty {
+                                    Text(description)
+                                        .font(.system(size: 16, weight: .medium))
+                                        .foregroundStyle(Color.primary.opacity(0.8))
+                                        .lineSpacing(6)
+                                } else {
+                                    Text("No description provided.")
+                                        .font(.system(size: 16, weight: .medium))
+                                        .foregroundStyle(Color.secondary)
+                                        .italic()
+                                }
+                                
+                                // Tags
+                                if !event.tags.isEmpty {
+                                    FlowLayout(spacing: 8) {
+                                        ForEach(event.tags, id: \.self) { tag in
+                                            Text("\(tag)")
+                                                .font(.system(size: 15, weight: .semibold))
+                                                .foregroundStyle(.primary)
+                                                .padding(.horizontal, 14)
+                                                .padding(.vertical, 10)
+                                                .background(Color(uiColor: .systemGray6))
+                                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                                        }
+                                    }
+                                    .padding(.top, 8)
+                                }
+                            }
+                            .padding(24)
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 32))
+                            .shadow(color: Color.black.opacity(0.05), radius: 15, x: 0, y: 8)
+                            
+                            // MARK: - Organizer Card
+                            VStack(alignment: .leading, spacing: 16) {
+                                HStack {
+                                    Text("ORGANIZER")
+                                        .font(.system(size: 12, weight: .heavy))
+                                        .tracking(1)
+                                        .foregroundStyle(Color.black)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background(Color.black.opacity(0.1))
+                                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                                    Spacer()
+                                }
+                                
+                                HStack(spacing: 16) {
+                                    // Organizer Photo
+                                    AsyncImage(url: URL(string: organizerPhotoURL ?? "")) { image in
+                                        image.resizable()
+                                            .scaledToFill()
+                                    } placeholder: {
+                                        Image(systemName: "person.circle.fill")
+                                            .resizable()
+                                            .foregroundStyle(.gray.opacity(0.5))
+                                    }
+                                    .frame(width: 56, height: 56)
+                                    .clipShape(Circle())
+                                    .overlay(
+                                        Circle()
+                                            .stroke(Color.orange.opacity(0.3), lineWidth: 2)
+                                    )
+                                    
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(event.organizerName)
+                                            .font(.system(size: 18, weight: .bold))
+                                            .foregroundStyle(.primary)
+                                        
+                                        // Organizer Badge
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "checkmark.seal.fill")
+                                                .font(.system(size: 12))
+                                                .foregroundStyle(.orange)
+                                            Text("Event Organizer")
+                                                .font(.system(size: 12, weight: .semibold))
+                                                .foregroundStyle(.orange)
+                                        }
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background(Color.orange.opacity(0.1))
+                                        .clipShape(Capsule())
+                                    }
+                                    
+                                    Spacer()
+                                }
+                            }
+                            .padding(24)
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 32))
+                            .shadow(color: Color.black.opacity(0.05), radius: 15, x: 0, y: 8)
+                            
+                            // MARK: - Location Map Card
+                            VStack(alignment: .leading, spacing: 16) {
+                                HStack {
+                                    Text("LOCATION")
+                                        .font(.system(size: 12, weight: .heavy))
+                                        .tracking(1)
+                                        .foregroundStyle(Color.black)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background(Color.black.opacity(0.1))
+                                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                                    Spacer()
+                                }
+                                
+                                // Location Details
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: "mappin.circle.fill")
+                                            .font(.system(size: 24))
+                                            .foregroundStyle(.orange)
+                                        
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(event.location)
+                                                .font(.system(size: 16, weight: .semibold))
+                                                .foregroundStyle(.primary)
+                                            
+                                            if !event.locationDetails.isEmpty {
+                                                Text(event.locationDetails)
+                                                    .font(.system(size: 14, weight: .medium))
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                        }
                                     }
                                 }
+                                
+                                // Map View
+                                if let lat = event.latitude, let lon = event.longitude {
+                                    Map(coordinateRegion: .constant(MKCoordinateRegion(
+                                        center: CLLocationCoordinate2D(latitude: lat, longitude: lon),
+                                        span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
+                                    )), annotationItems: [MapPin(coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon))]) { pin in
+                                        MapMarker(coordinate: pin.coordinate, tint: .orange)
+                                    }
+                                    .frame(height: 180)
+                                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 16)
+                                            .stroke(Color.gray.opacity(0.2), lineWidth: 1)
+                                    )
+                                    
+                                    // Open in Maps Button
+                                    Button {
+                                        openInMaps(latitude: lat, longitude: lon)
+                                    } label: {
+                                        HStack {
+                                            Image(systemName: "arrow.triangle.turn.up.right.circle.fill")
+                                            Text("Open in Maps")
+                                                .font(.system(size: 14, weight: .semibold))
+                                        }
+                                        .foregroundStyle(.orange)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 12)
+                                        .background(Color.orange.opacity(0.1))
+                                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                                    }
+                                } else {
+                                    // No coordinates - show placeholder
+                                    HStack {
+                                        Spacer()
+                                        VStack(spacing: 8) {
+                                            Image(systemName: "map")
+                                                .font(.system(size: 32))
+                                                .foregroundStyle(.gray.opacity(0.4))
+                                            Text("Map not available")
+                                                .font(.system(size: 14, weight: .medium))
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                    }
+                                    .frame(height: 120)
+                                    .background(Color.gray.opacity(0.1))
+                                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                                }
                             }
-                        }
-                        
-                        // Registration Info
-                        // Current EventModel has no registrationDeadline; omit this section
-                    }
-                    .padding(20)
-                }
-            }
-            .ignoresSafeArea(edges: .top)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.title2)
-                            .foregroundColor(.white)
-                            .background(Circle().fill(Color.black.opacity(0.3)).padding(-8))
-                    }
-                }
-                
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button {
-                        isBookmarked.toggle()
-                        // TODO: Save bookmark
-                    } label: {
-                        Image(systemName: isBookmarked ? "bookmark.fill" : "bookmark")
-                            .font(.title3)
-                            .foregroundColor(.white)
-                            .background(Circle().fill(Color.black.opacity(0.3)).padding(-8))
-                    }
-                }
-            }
-            .safeAreaInset(edge: .bottom) {
-                // Register Button or Already Registered Info
-                VStack(spacing: 12) {
-                    if isCheckingRegistration {
-                        HStack {
-                            ProgressView()
-                                .progressViewStyle(CircularProgressViewStyle())
-                            Text("Checking registration status...")
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color(.systemBackground))
-                    } else if isAlreadyRegistered {
-                        VStack(spacing: 8) {
-                            HStack {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundColor(.green)
-                                Text("Already Registered")
-                                    .fontWeight(.semibold)
-                                    .foregroundColor(.primary)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(Color.green.opacity(0.1))
-                            .cornerRadius(12)
+                            .padding(24)
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 32))
+                            .shadow(color: Color.black.opacity(0.05), radius: 15, x: 0, y: 8)
                             
-                            Button {
-                                showRegistrationDetails = true
-                            } label: {
-                                Text("View Registration Details")
-                                    .font(.subheadline)
-                                    .foregroundColor(.brandPrimary)
-                            }
+                            // Spacer for floating button
+                            Spacer(minLength: 120)
                         }
-                        .padding()
-                        .background(Color(.systemBackground))
-                    } else {
-                        Button {
-                            showRegistration = true
-                        } label: {
-                            Text("Register for Event")
-                                .fontWeight(.semibold)
-                                .foregroundColor(.white)
-                                .frame(maxWidth: .infinity)
-                                .padding()
-                                .background(Color.brandPrimary)
-                                .cornerRadius(12)
-                        }
-                        .padding()
-                        .background(Color(.systemBackground))
+                        .padding(.top, 24) // Spacing between Hero and Content
+                        .padding(.horizontal, 20)
+                        .offset(y: animateEntry ? 0 : 50)
+                        .opacity(animateEntry ? 1 : 0)
                     }
                 }
+                .ignoresSafeArea(edges: .top)
+                
+                // MARK: - Floating Sticky Header (Title Only)
+                ZStack(alignment: .top) {
+                    // Glass Background (Fades in)
+                    Rectangle()
+                        .fill(.regularMaterial)
+                        .ignoresSafeArea()
+                        .frame(height: 100) // Covers top area
+                        .opacity(headerOpacity)
+                    
+                    // Sticky Title (Fades in)
+                    Text(event.title)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity) // True Center
+                        .padding(.top, 10 + (viewModel_safeAreaTop ?? 47)) // Dynamic or approximate safe area
+                        .opacity(headerOpacity)
+                        .offset(y: headerTitleOffset) // Slide up animation
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .ignoresSafeArea()
+                .alignmentGuide(.top) { _ in 0 }
+                .allowsHitTesting(false) // Let touches pass through to list if header is invisible, though it's visibly only title now
+                
+                // MARK: - Floating Action Button
+                
+                // MARK: - Floating Action Button
+                VStack {
+                    Spacer()
+                    actionButton
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 20)
+                        .offset(y: animateEntry ? 0 : 100)
+                        .opacity(animateEntry ? 1 : 0)
+                }
             }
+            .navigationBarHidden(true)
             .sheet(isPresented: $showRegistration) {
                 EventRegistrationFormView(event: event)
                     .environmentObject(authViewModel)
@@ -216,161 +384,166 @@ struct EventDetailView: View {
             }
             .task {
                 await checkExistingRegistration()
+                await fetchOrganizerPhoto()
+            }
+            .onAppear {
+                withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) {
+                    animateEntry = true
+                }
+            }
+            .coordinateSpace(name: "scroll")
+            .onPreferenceChange(ScrollOffsetPreferenceKey.self) { value in
+                self.scrollOffset = value
             }
         }
     }
     
-    // MARK: - Header Image
+    // MARK: - Computed Properties
     
-    private var headerImage: some View {
-        ZStack(alignment: .bottom) {
-            // Fixed size placeholder that renders immediately
-            Rectangle()
-                .fill(Color(.systemGray5))
-                .frame(height: 300)
-                .overlay(
-                    AsyncImage(url: URL(string: event.imageName)) { phase in
-                        switch phase {
-                        case .success(let image):
-                            image
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                                .frame(height: 300)
-                                .clipped()
-                        case .failure, .empty:
-                            placeholderGradient
-                        @unknown default:
-                            EmptyView()
-                        }
-                    }
-                )
-            
-            // Gradient overlay
-            LinearGradient(
-                gradient: Gradient(colors: [.clear, .black.opacity(0.4)]),
-                startPoint: .center,
-                endPoint: .bottom
-            )
-            .frame(height: 300)
+    // Simple mock for safe area since we don't have GeometryReader covering everything conveniently for that value
+    // In a real app, use @Environment(\.safeAreaInsets) or similar if available/setup
+    private var viewModel_safeAreaTop: CGFloat? {
+        // This is a rough fallback. Ideally we'd measure it.
+        // For now, hardcoding a standard Island/Notch offset approx 47-50
+        return nil // Let padding handle it naturally if ignoring safe area
+    }
+    
+    private var headerOpacity: Double {
+        // Hero height is 450.
+        // Start fading in VERY EARLY (-50) to ensure visibility
+        let startFadeOffset: CGFloat = -50
+        let endFadeOffset: CGFloat = -200
+        
+        if scrollOffset > startFadeOffset {
+            return 0
+        } else if scrollOffset < endFadeOffset {
+            return 1
+        } else {
+            return Double((scrollOffset - startFadeOffset) / (endFadeOffset - startFadeOffset))
         }
-        .frame(height: 300)
     }
     
-    private var placeholderGradient: some View {
-        LinearGradient(
-            gradient: Gradient(colors: [.brandPrimary, .brandSecondary]),
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-        .overlay(
-            Image(systemName: "photo")
-                .font(.system(size: 60))
-                .foregroundColor(.white.opacity(0.3))
-        )
+    private var headerTitleOffset: CGFloat {
+        // Slide up effect from -50
+        let startFadeOffset: CGFloat = -50
+        let endFadeOffset: CGFloat = -200
+        
+        if scrollOffset > startFadeOffset {
+            return 20 // Start lower
+        } else if scrollOffset < endFadeOffset {
+            return 0 // Settled
+        } else {
+            let progress = (scrollOffset - startFadeOffset) / (endFadeOffset - startFadeOffset)
+            return 20 * (1 - progress)
+        }
     }
     
-    // MARK: - Check Existing Registration
+    // MARK: - Components
+    
+    private var actionButton: some View {
+        Button {
+            if !isCheckingRegistration && !isAlreadyRegistered {
+                let generator = UIImpactFeedbackGenerator(style: .medium)
+                generator.impactOccurred()
+                showRegistration = true
+            } else if isAlreadyRegistered {
+                showRegistrationDetails = true
+            }
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(isAlreadyRegistered ? "REGISTERED" : "GET TICKETS")
+                        .font(.system(size: 14, weight: .heavy))
+                        .tracking(1)
+                        .foregroundStyle(.white.opacity(0.8))
+                    
+                    Text(isAlreadyRegistered ? "View Pass" : "Register Now")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+                
+                Spacer()
+                
+                if isCheckingRegistration {
+                    ProgressView().tint(.white)
+                } else {
+                    Image(systemName: isAlreadyRegistered ? "ticket.fill" : "arrow.up.right")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(isAlreadyRegistered ? .black : .white) // Black icon on green
+                        .padding(12)
+                        .background(isAlreadyRegistered ? Color.white : Color.white.opacity(0.2))
+                        .clipShape(Circle())
+                }
+            }
+            .padding(24)
+            .background(isAlreadyRegistered ? Color.green : Color.black)
+            .clipShape(RoundedRectangle(cornerRadius: 32))
+            .shadow(color: (isAlreadyRegistered ? Color.green : Color.black).opacity(0.3), radius: 15, x: 0, y: 8)
+        }
+        .disabled(isCheckingRegistration)
+        .scaleEffect(isPressed ? 0.98 : 1)
+        .animation(.spring(response: 0.3), value: isPressed)
+    }
+    
+    // MARK: - Logic
     
     private func checkExistingRegistration() async {
         guard let userId = authViewModel.currentUser?.id else {
-            await MainActor.run {
-                isCheckingRegistration = false
-            }
+            await MainActor.run { isCheckingRegistration = false }
             return
         }
         
         do {
-            let registration = try await registrationRepository.checkUserRegistration(
-                userId: userId,
-                eventId: event.id
-            )
-            
+            let registration = try await registrationRepository.checkUserRegistration(userId: userId, eventId: event.id)
             await MainActor.run {
                 existingRegistration = registration
                 isAlreadyRegistered = (registration != nil)
                 isCheckingRegistration = false
             }
         } catch {
-            print("❌ Error checking registration: \\(error.localizedDescription)")
-            await MainActor.run {
-                isCheckingRegistration = false
-            }
+            print("Error: \(error.localizedDescription)")
+            await MainActor.run { isCheckingRegistration = false }
         }
     }
-}
-
-// MARK: - Info Row
-
-struct InfoRow: View {
-    let icon: String
-    let title: String
-    let value: String
     
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundColor(.brandPrimary)
-                .frame(width: 30)
-            
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                
-                Text(value)
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-            }
-            
-            Spacer()
-        }
+    private func openInMaps(latitude: Double, longitude: Double) {
+        let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+        let placemark = MKPlacemark(coordinate: coordinate)
+        let mapItem = MKMapItem(placemark: placemark)
+        mapItem.name = event.location
+        mapItem.openInMaps(launchOptions: [
+            MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault
+        ])
     }
-}
-
-// MARK: - Speaker Row
-
-struct SpeakerRow: View {
-    let speaker: Speaker
     
-    var body: some View {
-        HStack(spacing: 12) {
-            // Speaker Image or Placeholder
-            if let url = URL(string: speaker.imageURL), !speaker.imageURL.isEmpty {
-                AsyncImage(url: url) { image in
-                    image
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                } placeholder: {
-                    speakerPlaceholder
+    private func fetchOrganizerPhoto() async {
+        guard let organizerId = event.organizerId else { return }
+        
+        do {
+            let db = Firestore.firestore()
+            let doc = try await db.collection("users").document(organizerId).getDocument()
+            
+            if let data = doc.data(), let photoURL = data["profileImageURL"] as? String {
+                await MainActor.run {
+                    organizerPhotoURL = photoURL
                 }
-                .frame(width: 50, height: 50)
-                .clipShape(Circle())
-            } else {
-                speakerPlaceholder
             }
-            
-            VStack(alignment: .leading, spacing: 4) {
-                Text(speaker.name)
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-            }
-            
-            Spacer()
+        } catch {
+            print("Error fetching organizer photo: \(error)")
         }
-        .padding()
-        .background(Color(.systemGray6))
-        .cornerRadius(12)
     }
+}
+
+// MARK: - Local Bento Components (Profile Replicas)
+
+// MARK: - Local Bento Components (Profile Replicas)
+
+    // MARK: - Preference Keys
     
-    private var speakerPlaceholder: some View {
-        Circle()
-            .fill(Color.brandPrimary.opacity(0.2))
-            .frame(width: 50, height: 50)
-            .overlay(
-                Image(systemName: "person.fill")
-                    .foregroundColor(.brandPrimary)
-            )
+    struct ScrollOffsetPreferenceKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
     }
 }
 
@@ -395,3 +568,4 @@ struct SpeakerRow: View {
     )
     .environmentObject(AuthViewModel())
 }
+

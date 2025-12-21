@@ -91,46 +91,90 @@ struct SplashScreenView: View {
 // MARK: - Main Tab View
 
 struct MainTabView: View {
-    
+    @EnvironmentObject var authViewModel: AuthViewModel
     @State private var selectedTab = 0
     
+    init() {
+        // Configure tab bar appearance for consistent styling
+        let appearance = UITabBarAppearance()
+        appearance.configureWithDefaultBackground()
+        appearance.backgroundColor = UIColor.systemBackground
+        
+        // Add slight shadow/border
+        appearance.shadowColor = UIColor.black.withAlphaComponent(0.1)
+        
+        UITabBar.appearance().standardAppearance = appearance
+        UITabBar.appearance().scrollEdgeAppearance = appearance
+    }
+    
     var body: some View {
-        TabView(selection: $selectedTab) {
-            // Discover (Grid View)
-            EventDiscoveryView()
-                .tabItem {
-                    Label("Discover", systemImage: selectedTab == 0 ? "square.grid.2x2.fill" : "square.grid.2x2")
-                }
-                .tag(0)
+        ZStack(alignment: .bottomTrailing) {
+            TabView(selection: $selectedTab) {
+                // Discover (Grid View)
+                EventDiscoveryView()
+                    .tabItem {
+                        Label("Discover", systemImage: selectedTab == 0 ? "square.grid.2x2.fill" : "square.grid.2x2")
+                    }
+                    .tag(0)
+                
+                // Flicked (Swipe View)
+                FlickedView()
+                    .tabItem {
+                        Label("Flicked", systemImage: selectedTab == 1 ? "heart.circle.fill" : "heart.circle")
+                    }
+                    .tag(1)
+                
+                // Chat
+                ChatListView()
+                    .tabItem {
+                        Label("Chat", systemImage: selectedTab == 2 ? "message.fill" : "message")
+                    }
+                    .tag(2)
+                
+                // Groups
+                GroupsListView()
+                    .tabItem {
+                        Label("Groups", systemImage: selectedTab == 3 ? "person.3.fill" : "person.3")
+                    }
+                    .tag(3)
+                
+                // Profile (hidden label, photo overlay used instead)
+                ProfileView()
+                    .tabItem {
+                        Label(" ", systemImage: "circle")
+                    }
+                    .tag(4)
+            }
+            .tabViewStyle(.tabBarOnly)
+            .tint(.brandPrimary)
             
-            // Flicked (Swipe View)
-            FlickedView()
-                .tabItem {
-                    Label("Flicked", systemImage: selectedTab == 1 ? "heart.circle.fill" : "heart.circle")
+            // Profile image overlay on tab bar
+            Button {
+                selectedTab = 4
+            } label: {
+                if let url = authViewModel.currentUser?.profileImageURL,
+                   !url.isEmpty {
+                    AsyncImage(url: URL(string: url)) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        Image(systemName: "person.crop.circle.fill")
+                            .resizable()
+                            .foregroundColor(.gray)
+                    }
+                } else {
+                    Image(systemName: "person.crop.circle.fill")
+                        .resizable()
+                        .foregroundColor(.gray)
                 }
-                .tag(1)
-            
-            // Chat
-            ChatListView()
-                .tabItem {
-                    Label("Chat", systemImage: selectedTab == 2 ? "message.fill" : "message")
-                }
-                .tag(2)
-            
-            // Groups
-            GroupsListView()
-                .tabItem {
-                    Label("Groups", systemImage: selectedTab == 3 ? "person.3.fill" : "person.3")
-                }
-                .tag(3)
-            
-            // Profile
-            ProfileView()
-                .tabItem {
-                    Label("Profile", systemImage: selectedTab == 4 ? "person.circle.fill" : "person.circle")
-                }
-                .tag(4)
+            }
+            .frame(width: 37, height: 37)
+            .clipShape(Circle())
+            .overlay(
+                Circle()
+                    .stroke(selectedTab == 4 ? Color.orange : Color.clear, lineWidth: 2)
+            )
+            .padding(.trailing, 44)
+            .padding(.bottom, 1)
         }
-        .tint(.brandPrimary)
     }
 }

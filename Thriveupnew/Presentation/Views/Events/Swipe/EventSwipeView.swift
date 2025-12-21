@@ -81,7 +81,7 @@ struct EventSwipeView: View {
                     }
                 )
             }
-            .sheet(isPresented: $showEventDetail) {
+            .fullScreenCover(isPresented: $showEventDetail) {
                 if let event = selectedEvent {
                     EventDetailView(event: event)
                 }

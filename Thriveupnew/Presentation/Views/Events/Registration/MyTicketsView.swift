@@ -198,7 +198,7 @@ struct TicketCard: View {
         case "confirmed":
             return .green
         case "pending":
-            return .orange
+            return .thriveOrange
         case "cancelled":
             return .red
         default:

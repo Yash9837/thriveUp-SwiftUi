@@ -482,7 +482,7 @@ struct CreateEventView: View {
                         VStack(spacing: 4) {
                             Image(systemName: "clock.fill")
                                 .font(.system(size: 14))
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(.thriveOrange)
                             
                             Text(time.formatted(.dateTime.hour().minute()))
                                 .font(.system(size: 24, weight: .black))

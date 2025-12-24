@@ -241,7 +241,7 @@ struct OrganizerRegistrationsView: View {
                     value: "\(getCount(for: .pending))",
                     label: "Waiting",
                     icon: "hourglass",
-                    gradient: [.orange, .red],
+                    gradient: [.thriveOrange, .red],
                     textColor: .white,
                     rotation: -15
                 )
@@ -750,9 +750,9 @@ struct RegistrationVIPCard: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .foregroundStyle(isConfirmed ? .green : (isCancelled ? .red : .orange))
+                    .foregroundStyle(isConfirmed ? .green : (isCancelled ? .red : .thriveOrange))
                     .background(
-                        (isConfirmed ? Color.green : (isCancelled ? Color.red : Color.orange)).opacity(0.1)
+                        (isConfirmed ? Color.green : (isCancelled ? Color.red : Color.thriveOrange)).opacity(0.1)
                     )
                     .clipShape(Capsule())
                 }

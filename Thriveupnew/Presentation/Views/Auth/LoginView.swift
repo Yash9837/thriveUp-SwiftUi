@@ -193,7 +193,7 @@ struct LoginView: View {
                                     .font(.system(size: 24, weight: .bold))
                                     .foregroundStyle(isFormValid ? .black : .white)
                                     .padding(12)
-                                    .background(isFormValid ? Color.orange : Color.white.opacity(0.2))
+                                    .background(isFormValid ? Color.thriveOrange : Color.white.opacity(0.2))
                                     .clipShape(Circle())
                             }
                             .padding(24)

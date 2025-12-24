@@ -150,7 +150,7 @@ struct iOSNotificationCard: View {
                     // Small App Icon style
                     ZStack {
                         RoundedRectangle(cornerRadius: 6)
-                            .fill(Color.orange)
+                            .fill(Color.thriveOrange)
                             .frame(width: 22, height: 22)
                         
                         Image(systemName: notification.type.icon)
@@ -161,14 +161,14 @@ struct iOSNotificationCard: View {
                     Text(headerText(for: notification.type))
                         .font(.system(size: 10, weight: .heavy))
                         .textCase(.uppercase)
-                        .foregroundStyle(Color.orange)
+                        .foregroundStyle(Color.thriveOrange)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
-                        .background(Color.orange.opacity(0.1))
+                        .background(Color.thriveOrange.opacity(0.1))
                         .clipShape(Capsule())
                         .overlay(
                             Capsule()
-                                .stroke(Color.orange.opacity(0.2), lineWidth: 1)
+                                .stroke(Color.thriveOrange.opacity(0.2), lineWidth: 1)
                         )
                     
                     Spacer()

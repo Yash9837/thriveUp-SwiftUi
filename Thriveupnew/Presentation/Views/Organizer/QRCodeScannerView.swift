@@ -174,7 +174,7 @@ struct QRCodeScannerView: View {
                     // Instruction (Like ABOUT section label style)
                     HStack(spacing: 12) {
                         Circle()
-                            .fill(Color.orange)
+                            .fill(Color.thriveOrange)
                             .frame(width: 40, height: 40)
                             .overlay(
                                 Image(systemName: "qrcode.viewfinder")

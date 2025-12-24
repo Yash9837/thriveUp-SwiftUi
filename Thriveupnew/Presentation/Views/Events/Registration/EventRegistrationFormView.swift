@@ -217,7 +217,7 @@ struct EventRegistrationFormView: View {
                 .autocapitalization(.words)
             
             Rectangle()
-                .fill(fullName.isEmpty ? Color.gray.opacity(0.2) : Color.orange)
+                .fill(fullName.isEmpty ? Color.gray.opacity(0.2) : Color.thriveOrange)
                 .frame(height: 4)
         }
         .padding(.horizontal, 28)
@@ -436,14 +436,14 @@ struct EventRegistrationFormView: View {
             .background(
                 Group {
                     if isFormValid {
-                        LinearGradient(colors: [.orange, .orange.opacity(0.9)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        LinearGradient(colors: [.thriveOrange, .thriveOrange.opacity(0.9)], startPoint: .topLeading, endPoint: .bottomTrailing)
                     } else {
                         Color.gray.opacity(0.5)
                     }
                 }
             )
             .clipShape(RoundedRectangle(cornerRadius: 28))
-            .shadow(color: isFormValid ? Color.orange.opacity(0.3) : Color.clear, radius: 15, x: 0, y: 8)
+            .shadow(color: isFormValid ? Color.thriveOrange.opacity(0.3) : Color.clear, radius: 15, x: 0, y: 8)
         }
         .disabled(!isFormValid || isSubmitting)
         .padding(.horizontal, 20)
@@ -494,7 +494,7 @@ struct EventRegistrationFormView: View {
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding()
-                        .background(Color.orange)
+                        .background(Color.thriveOrange)
                         .clipShape(Capsule())
                 }
             }
@@ -609,7 +609,7 @@ struct FormInputRow: View {
         HStack(spacing: 12) {
             Image(systemName: icon)
                 .font(.system(size: 16))
-                .foregroundStyle(.orange)
+                .foregroundStyle(.thriveOrange)
                 .frame(width: 24)
             
             VStack(alignment: .leading, spacing: 2) {

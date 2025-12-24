@@ -11,7 +11,8 @@ import FirebaseFirestore
 // MARK: - Type Aliases for Repository Compatibility
 typealias FlickPostModel = Post
 
-struct FriendRequest: Identifiable, Codable {
+// Legacy model - kept for backward compatibility
+struct LegacyFriendRequest: Identifiable, Codable {
     let id: String
     let fromUserID: String
     let toUserID: String
@@ -19,10 +20,10 @@ struct FriendRequest: Identifiable, Codable {
     let toUserName: String?
     let timestamp: Date?
     
-    static func fromFirestore(_ document: DocumentSnapshot) -> FriendRequest? {
+    static func fromFirestore(_ document: DocumentSnapshot) -> LegacyFriendRequest? {
         guard let data = document.data() else { return nil }
         
-        return FriendRequest(
+        return LegacyFriendRequest(
             id: document.documentID,
             fromUserID: data["fromUserID"] as? String ?? "",
             toUserID: data["toUserID"] as? String ?? "",

@@ -124,10 +124,10 @@ struct MainTabView: View {
                     }
                     .tag(1)
                 
-                // Chat
-                ChatListView()
+                // Engage (Social & Chat)
+                EngageView()
                     .tabItem {
-                        Label("Chat", systemImage: selectedTab == 2 ? "message.fill" : "message")
+                        Label("Engage", systemImage: selectedTab == 2 ? "person.2.fill" : "person.2")
                     }
                     .tag(2)
                 
@@ -171,7 +171,7 @@ struct MainTabView: View {
             .clipShape(Circle())
             .overlay(
                 Circle()
-                    .stroke(selectedTab == 4 ? Color.orange : Color.clear, lineWidth: 2)
+                    .stroke(selectedTab == 4 ? Color.thriveOrange : Color.clear, lineWidth: 2)
             )
             .padding(.trailing, 44)
             .padding(.bottom, 1)

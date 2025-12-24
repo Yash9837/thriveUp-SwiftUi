@@ -254,7 +254,7 @@ struct OrganizerEventsView: View {
                 
                 Image(systemName: "hand.wave.fill")
                     .font(.system(size: 60))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(.thriveOrange)
             }
             
             Text("It's quiet here...\nToo quiet.")
@@ -399,7 +399,7 @@ struct OrganizerQuirkyCard: View {
     private func statusColor(for status: String) -> Color {
         switch status.lowercased() {
         case "accepted", "approved": return .green
-        case "inprocess": return .orange
+        case "inprocess": return .thriveOrange
         case "rejected": return .red
         default: return .blue
         }

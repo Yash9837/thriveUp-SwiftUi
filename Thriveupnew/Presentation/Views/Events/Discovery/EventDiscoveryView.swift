@@ -263,7 +263,7 @@ struct EventDiscoveryView: View {
                     .background {
                         if selectedAction == nil {
                             Capsule()
-                                .fill(Color.orange)
+                                .fill(Color.thriveOrange)
                                 .matchedGeometryEffect(id: "activeBubble", in: headerAnimation)
                         }
                     }
@@ -284,7 +284,7 @@ struct EventDiscoveryView: View {
                         .background {
                             if selectedAction == "bookmark" {
                                 Capsule()
-                                    .fill(Color.orange)
+                                    .fill(Color.thriveOrange)
                                     .matchedGeometryEffect(id: "activeBubble", in: headerAnimation)
                             }
                         }
@@ -302,7 +302,7 @@ struct EventDiscoveryView: View {
                         .background {
                             if selectedAction == "ticket" {
                                 Capsule()
-                                    .fill(Color.orange)
+                                    .fill(Color.thriveOrange)
                                     .matchedGeometryEffect(id: "activeBubble", in: headerAnimation)
                             }
                         }
@@ -320,7 +320,7 @@ struct EventDiscoveryView: View {
                         .background {
                             if selectedAction == "bell" {
                                 Capsule()
-                                    .fill(Color.orange)
+                                    .fill(Color.thriveOrange)
                                     .matchedGeometryEffect(id: "activeBubble", in: headerAnimation)
                             }
                         }
@@ -365,7 +365,7 @@ struct EventDiscoveryView: View {
                 HStack(spacing: 12) {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 20, weight: .bold))
-                        .foregroundColor(.orange)
+                        .foregroundColor(.thriveOrange)
                     
                     TextField("Search events...", text: $searchText)
                         .font(.system(size: 16, weight: .medium))
@@ -373,7 +373,7 @@ struct EventDiscoveryView: View {
                     if !searchText.isEmpty {
                         Button { searchText = "" } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .foregroundColor(.orange)
+                                .foregroundColor(.thriveOrange)
                         }
                     }
                     
@@ -410,9 +410,9 @@ struct EventDiscoveryView: View {
                             .font(.system(size: 18, weight: .bold))
                             .foregroundColor(.white)
                             .frame(width: 48, height: 48)
-                            .background(Color.orange)
+                            .background(Color.thriveOrange)
                             .clipShape(Circle())
-                            .shadow(color: Color.orange.opacity(0.4), radius: 8, x: 0, y: 4)
+                            .shadow(color: Color.thriveOrange.opacity(0.4), radius: 8, x: 0, y: 4)
                     }
                     
                     DiscoveryFilterCard(

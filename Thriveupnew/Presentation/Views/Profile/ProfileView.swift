@@ -159,7 +159,7 @@ struct ProfileView: View {
                                     value: "\(completedEventCount)",
                                     label: "COMPLETED",
                                     icon: "checkmark.circle.fill",
-                                    bgColor: .orange,
+                                    bgColor: .thriveOrange,
                                     textColor: .white,
                                     height: 132,
                                     isQuirky: false
@@ -181,7 +181,7 @@ struct ProfileView: View {
                                     value: "\(completedEventCount)",
                                     label: "EVENTS",
                                     icon: "ticket.fill",
-                                    bgColor: .orange,
+                                    bgColor: .thriveOrange,
                                     textColor: .white,
                                     height: 132,
                                     isQuirky: false
@@ -431,7 +431,7 @@ struct ProfileView: View {
                         // MARK: - 4. Regular User: Interests & Tech Stack
                         VStack(spacing: 16) {
                             if let interests = authViewModel.currentUser?.interests, !interests.isEmpty {
-                                BentoFlowCard(title: "INTERESTS", items: interests, color: .orange)
+                                BentoFlowCard(title: "INTERESTS", items: interests, color: .thriveOrange)
                             }
                             
                             if let techStack = authViewModel.currentUser?.techStack, !techStack.isEmpty {

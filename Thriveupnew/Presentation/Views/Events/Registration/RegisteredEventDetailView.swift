@@ -70,10 +70,10 @@ struct RegisteredEventDetailView: View {
                             // Category Pill
                             Text(event.category.uppercased())
                                 .font(.system(size: 11, weight: .black))
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(.thriveOrange)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
-                                .background(Color.orange.opacity(0.1))
+                                .background(Color.thriveOrange.opacity(0.1))
                                 .clipShape(Capsule())
                             
                             // Event Title
@@ -126,13 +126,13 @@ struct RegisteredEventDetailView: View {
                                     }
                                     .frame(width: 44, height: 44)
                                     .clipShape(Circle())
-                                    .overlay(Circle().stroke(Color.orange.opacity(0.3), lineWidth: 2))
+                                    .overlay(Circle().stroke(Color.thriveOrange.opacity(0.3), lineWidth: 2))
                                 } else {
                                     Image(systemName: "person.fill")
                                         .font(.system(size: 16))
-                                        .foregroundStyle(.orange)
+                                        .foregroundStyle(.thriveOrange)
                                         .frame(width: 44, height: 44)
-                                        .background(Color.orange.opacity(0.1))
+                                        .background(Color.thriveOrange.opacity(0.1))
                                         .clipShape(Circle())
                                 }
                                 
@@ -220,7 +220,7 @@ struct RegisteredEventDetailView: View {
                         VStack(spacing: 6) {
                             Image(systemName: "calendar")
                                 .font(.system(size: 18))
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(.thriveOrange)
                             Text(event.date)
                                 .font(.system(size: 11, weight: .bold))
                                 .foregroundStyle(.white)
@@ -296,7 +296,7 @@ struct RegisteredEventDetailView: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
-                            .background(Color.orange)
+                            .background(Color.thriveOrange)
                             .clipShape(Capsule())
                         }
                         .padding(.horizontal, 16)
@@ -332,7 +332,7 @@ struct RegisteredEventDetailView: View {
     private var statusColor: Color {
         switch registration.status?.lowercased() {
         case "confirmed", "approved": return .green
-        case "pending": return .orange
+        case "pending": return .thriveOrange
         case "rejected", "cancelled": return .red
         default: return .gray
         }
@@ -489,9 +489,9 @@ struct RegistrationDetailRow: View {
         HStack(spacing: 16) {
             Image(systemName: icon)
                 .font(.system(size: 16))
-                .foregroundStyle(.orange)
+                .foregroundStyle(.thriveOrange)
                 .frame(width: 36, height: 36)
-                .background(Color.orange.opacity(0.1))
+                .background(Color.thriveOrange.opacity(0.1))
                 .clipShape(Circle())
             
             VStack(alignment: .leading, spacing: 2) {

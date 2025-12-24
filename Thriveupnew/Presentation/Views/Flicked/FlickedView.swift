@@ -52,7 +52,7 @@ struct FlickedView: View {
                             
                             Text(".")
                                 .font(.system(size: 38, weight: .heavy, design: .rounded))
-                                .foregroundStyle(Color.orange)
+                                .foregroundStyle(Color.thriveOrange)
                         }
                         
                         Spacer()

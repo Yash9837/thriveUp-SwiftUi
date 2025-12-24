@@ -155,7 +155,7 @@ struct SignUpView: View {
                                             .font(.system(size: 24, weight: .bold))
                                             .foregroundStyle(isButtonEnabled ? .white : .white.opacity(0.5))
                                             .padding(12)
-                                            .background(isButtonEnabled ? Color.orange : Color.white.opacity(0.1))
+                                            .background(isButtonEnabled ? Color.thriveOrange : Color.white.opacity(0.1))
                                             .clipShape(Circle())
                                     }
                                 }
@@ -213,7 +213,7 @@ struct SignUpView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                     
                     HStack {
-                        Image(systemName: "envelope.fill").foregroundStyle(.orange)
+                        Image(systemName: "envelope.fill").foregroundStyle(.thriveOrange)
                         TextField("email@college.edu", text: $email)
                             .font(.system(size: 18, weight: .semibold))
                             .textContentType(.emailAddress)
@@ -249,14 +249,14 @@ struct SignUpView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("PASSWORD").font(.system(size: 11, weight: .heavy)).tracking(1).foregroundStyle(.primary).padding(.horizontal, 10).padding(.vertical, 6).background(Color(uiColor: .systemGray5)).clipShape(RoundedRectangle(cornerRadius: 8))
                 HStack {
-                    Image(systemName: "lock.fill").foregroundStyle(.orange)
+                    Image(systemName: "lock.fill").foregroundStyle(.thriveOrange)
                     if showPassword { TextField("Password", text: $password).font(.system(size: 18, weight: .semibold)) } else { SecureField("Password", text: $password).font(.system(size: 18, weight: .semibold)) }
                     Button { showPassword.toggle() } label: { Image(systemName: showPassword ? "eye" : "eye.slash").foregroundStyle(.black) }
                 }
                 Divider()
                 Text("CONFIRM").font(.system(size: 11, weight: .heavy)).tracking(1).foregroundStyle(.primary).padding(.horizontal, 10).padding(.vertical, 6).background(Color(uiColor: .systemGray5)).clipShape(RoundedRectangle(cornerRadius: 8))
                 HStack {
-                    Image(systemName: "lock.fill").foregroundStyle(.orange)
+                    Image(systemName: "lock.fill").foregroundStyle(.thriveOrange)
                     if showConfirmPassword { TextField("Confirm", text: $confirmPassword).font(.system(size: 18, weight: .semibold)) } else { SecureField("Confirm", text: $confirmPassword).font(.system(size: 18, weight: .semibold)) }
                     if !confirmPassword.isEmpty && password == confirmPassword { Image(systemName: "checkmark.seal.fill").foregroundStyle(.green).font(.system(size: 20)).transition(.scale) }
                 }
@@ -274,7 +274,7 @@ struct SignUpView: View {
                         Text("I agree to the Terms").font(.system(size: 16, weight: .bold)).foregroundStyle(.primary)
                     }
                     Spacer()
-                    Image(systemName: agreedToTerms ? "checkmark.circle.fill" : "circle").font(.system(size: 28)).foregroundStyle(agreedToTerms ? .orange : Color(uiColor: .systemGray4))
+                    Image(systemName: agreedToTerms ? "checkmark.circle.fill" : "circle").font(.system(size: 28)).foregroundStyle(agreedToTerms ? .thriveOrange : Color(uiColor: .systemGray4))
                 }
                 .padding(20).background(Color.white).clipShape(RoundedRectangle(cornerRadius: 24)).shadow(color: Color.black.opacity(0.05), radius: 10)
             }
@@ -426,7 +426,7 @@ struct SignUpView: View {
                         .font(.caption).fontWeight(.black).foregroundStyle(.secondary).tracking(1)
                     Spacer()
                     if !selectedInterests.isEmpty {
-                        Text("\(selectedInterests.count) selected").font(.caption).bold().foregroundStyle(.orange)
+                        Text("\(selectedInterests.count) selected").font(.caption).bold().foregroundStyle(.thriveOrange)
                     }
                 }
                 .padding(.horizontal, 12)
@@ -442,7 +442,7 @@ struct SignUpView: View {
                                         Image(systemName: "xmark").font(.caption).bold()
                                     }
                                     .padding(.horizontal, 12).padding(.vertical, 8)
-                                    .background(Color.orange).foregroundStyle(.white).clipShape(Capsule())
+                                    .background(Color.thriveOrange).foregroundStyle(.white).clipShape(Capsule())
                                 }
                             }
                         }
@@ -457,7 +457,7 @@ struct SignUpView: View {
                                     Text(item).font(.subheadline).bold()
                                 }
                                 .padding(.horizontal, 12).padding(.vertical, 8)
-                                .background(Color.orange.opacity(0.1)).foregroundStyle(.orange).clipShape(Capsule())
+                                .background(Color.thriveOrange.opacity(0.1)).foregroundStyle(.thriveOrange).clipShape(Capsule())
                             }
                         }
                     }
@@ -577,7 +577,7 @@ struct SignUpInputCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8))
             
             HStack {
-                Image(systemName: icon).foregroundStyle(.orange)
+                Image(systemName: icon).foregroundStyle(.thriveOrange)
                 TextField(placeholder, text: $text)
                     .font(.system(size: 18, weight: .semibold)) // Increased font weight
                     .textContentType(contentType)
@@ -648,7 +648,7 @@ struct OTPVerificationView: View {
                                     .shadow(color: Color.black.opacity(0.05), radius: 5, y: 2)
                                 
                                 RoundedRectangle(cornerRadius: 16)
-                                    .stroke(otpInput.count > index ? Color.orange : Color(uiColor: .systemGray5), lineWidth: 2)
+                                    .stroke(otpInput.count > index ? Color.thriveOrange : Color(uiColor: .systemGray5), lineWidth: 2)
                                 
                                 if otpInput.count > index {
                                     let charIndex = otpInput.index(otpInput.startIndex, offsetBy: index)
@@ -709,7 +709,7 @@ struct OTPVerificationView: View {
                                 .font(.system(size: 24, weight: .bold))
                                 .foregroundStyle(otpInput.count == 6 ? .white : .white.opacity(0.5))
                                 .padding(12)
-                                .background(otpInput.count == 6 ? Color.orange : Color.white.opacity(0.1))
+                                .background(otpInput.count == 6 ? Color.thriveOrange : Color.white.opacity(0.1))
                                 .clipShape(Circle())
                         }
                     }

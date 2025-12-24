@@ -143,7 +143,7 @@ struct SwipeableEventCard: View {
                     HStack(spacing: 6) {
                         Image(systemName: "calendar")
                             .symbolRenderingMode(.hierarchical)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(.thriveOrange)
                         Text(event.date)
                     }
                     
@@ -210,7 +210,7 @@ struct SwipeableEventCard: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(event.category.uppercased())
                             .font(.system(size: 10, weight: .black))
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(.thriveOrange)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
                             .background(Color.white)
@@ -301,10 +301,10 @@ struct SwipeableEventCard: View {
                                         Text("Open in Maps")
                                             .font(.system(size: 14, weight: .semibold))
                                     }
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(.thriveOrange)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 12)
-                                    .background(Color.orange.opacity(0.1))
+                                    .background(Color.thriveOrange.opacity(0.1))
                                     .clipShape(RoundedRectangle(cornerRadius: 12))
                                 }
                             } else {
@@ -413,7 +413,7 @@ struct SwipeableEventCard: View {
             if offset.width > 0 {
                 DynamicFillingArrow(
                     progress: min(offset.width / swipeThreshold, 1.0),
-                    color: .orange,
+                    color: .thriveOrange,
                     icon: "arrow.turn.up.right",
                     text: "Bookmarking"
                 )
@@ -444,7 +444,7 @@ struct SwipeableEventCard: View {
     private var gradientPlaceholder: some View {
         Rectangle()
             .fill(LinearGradient(
-                gradient: Gradient(colors: [.orange, .pink]),
+                gradient: Gradient(colors: [.thriveOrange, .pink]),
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             ))

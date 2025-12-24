@@ -170,10 +170,15 @@ func promoteToOrganizer(userId: String) async throws {
 ### **Regular User Interface**
 ```
 MainTabView
-├── Discover Tab (EventDiscoveryView)
-├── Flicked Tab (SwipeEventView)
-├── Profile Tab (ProfileView)
-└── (Other tabs...)
+├── Discover Tab (EventDiscoveryView) - Browse events
+├── Flicked Tab (FlickedView) - Swipe events
+├── Engage Tab (EngageView) - Social networking & messaging
+│   ├── Chats - Direct messages with friends
+│   ├── Friends - View and manage friends list
+│   ├── Requests - Accept/reject friend requests
+│   └── Search - Find and connect with new people
+├── Groups Tab (GroupsListView) - Event and user groups
+└── Profile Tab (ProfileView) - User profile
 ```
 
 ### **Organizer Interface**

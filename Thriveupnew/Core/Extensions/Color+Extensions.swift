@@ -11,7 +11,10 @@ import Combine
 extension Color {
     // MARK: - Brand Colors
     
-    static let thrivePrimary = Color.orange
+    // #ff5900 = RGB(255, 89, 0)
+    static let thriveOrange = Color(red: 255/255, green: 89/255, blue: 0/255)
+    
+    static let thrivePrimary = Color.thriveOrange
     static let thriveSecondary = Color.blue
     static let thriveBackground = Color(uiColor: .systemBackground)
     static let thriveSecondaryBackground = Color(uiColor: .secondarySystemBackground)
@@ -48,5 +51,9 @@ extension Color {
             opacity: Double(a) / 255
         )
     }
+}
+
+extension ShapeStyle where Self == Color {
+    static var thriveOrange: Color { .thriveOrange }
 }
 

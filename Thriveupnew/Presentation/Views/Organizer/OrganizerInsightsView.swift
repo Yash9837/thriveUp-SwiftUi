@@ -235,7 +235,7 @@ struct OrganizerInsightsView: View {
                         value: "\(currentStats.registrations)",
                         label: "REGS",
                         icon: "doc.text.fill",
-                        gradient: [.orange, .red],
+                        gradient: [.thriveOrange, .red],
                         textColor: .white,
                         height: 82
                     )
@@ -545,7 +545,7 @@ struct TopEventCard: View {
             RoundedRectangle(cornerRadius: 24)
                 .strokeBorder(
                     LinearGradient(
-                        colors: rank == 1 ? [.yellow, .orange] : [.gray, .white],
+                        colors: rank == 1 ? [.yellow, .thriveOrange] : [.gray, .white],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
@@ -601,7 +601,7 @@ struct RecentRegistrationCard: View {
             // Status Tag
             Text((registration.status ?? "Pending").uppercased())
                 .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(registration.status == "confirmed" ? .green : .orange)
+                .foregroundStyle(registration.status == "confirmed" ? .green : .thriveOrange)
         }
         .padding(16)
         .background(Color.white) // Unified background for list appearance

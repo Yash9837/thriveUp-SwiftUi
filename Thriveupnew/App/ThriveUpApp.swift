@@ -52,6 +52,6 @@ struct ThriveUpApp: App {
         UITabBar.appearance().scrollEdgeAppearance = tabBarAppearance
         
         // Back button color
-        UINavigationBar.appearance().tintColor = .systemOrange
+        UINavigationBar.appearance().tintColor = UIColor(Color.thriveOrange)
     }
 }

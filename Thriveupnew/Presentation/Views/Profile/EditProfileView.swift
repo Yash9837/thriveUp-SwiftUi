@@ -361,7 +361,7 @@ struct EditProfileView: View {
                 if !interests.isEmpty {
                     Text("\(interests.count) selected")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.thriveOrange)
                 }
             }
             .padding(.horizontal, 24)
@@ -384,7 +384,7 @@ struct EditProfileView: View {
                                 }
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 10)
-                                .background(Color.orange)
+                                .background(Color.thriveOrange)
                                 .foregroundStyle(.white)
                                 .clipShape(Capsule())
                             }
@@ -395,7 +395,7 @@ struct EditProfileView: View {
                 // Add Interest Row
                 HStack(spacing: 12) {
                     Image(systemName: "heart.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.thriveOrange)
                         .font(.system(size: 16))
                     
                     TextField("Add an interest...", text: $interestInput)
@@ -410,7 +410,7 @@ struct EditProfileView: View {
                             .foregroundStyle(.white)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 8)
-                            .background(interestInput.isEmpty ? Color.gray : Color.orange)
+                            .background(interestInput.isEmpty ? Color.gray : Color.thriveOrange)
                             .clipShape(Capsule())
                     }
                     .disabled(interestInput.isEmpty)
@@ -440,8 +440,8 @@ struct EditProfileView: View {
                                 }
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
-                                .background(Color.orange.opacity(0.1))
-                                .foregroundStyle(.orange)
+                                .background(Color.thriveOrange.opacity(0.1))
+                                .foregroundStyle(.thriveOrange)
                                 .clipShape(Capsule())
                             }
                         }

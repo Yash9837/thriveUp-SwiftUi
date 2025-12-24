@@ -161,10 +161,10 @@ struct BentoCategoryFilter: View {
                     .foregroundStyle(selectedCategory == nil ? .white : .primary)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
-                    .background(selectedCategory == nil ? Color.orange : Color.white)
+                    .background(selectedCategory == nil ? Color.thriveOrange : Color.white)
                     .clipShape(Capsule())
                     // Lively Glow for Selected
-                    .shadow(color: selectedCategory == nil ? Color.orange.opacity(0.4) : Color.black.opacity(0.05), radius: selectedCategory == nil ? 8 : 5, x: 0, y: selectedCategory == nil ? 4 : 2)
+                    .shadow(color: selectedCategory == nil ? Color.thriveOrange.opacity(0.4) : Color.black.opacity(0.05), radius: selectedCategory == nil ? 8 : 5, x: 0, y: selectedCategory == nil ? 4 : 2)
                 }
                 .buttonStyle(ScaleButtonStyle())
                 
@@ -183,10 +183,10 @@ struct BentoCategoryFilter: View {
                             .foregroundStyle(selectedCategory == category ? .white : .secondary)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
-                            .background(selectedCategory == category ? Color.orange : Color.white)
+                            .background(selectedCategory == category ? Color.thriveOrange : Color.white)
                             .clipShape(Capsule())
                             // Lively Glow for Selected
-                            .shadow(color: selectedCategory == category ? Color.orange.opacity(0.4) : Color.black.opacity(0.05), radius: selectedCategory == category ? 8 : 5, x: 0, y: selectedCategory == category ? 4 : 2)
+                            .shadow(color: selectedCategory == category ? Color.thriveOrange.opacity(0.4) : Color.black.opacity(0.05), radius: selectedCategory == category ? 8 : 5, x: 0, y: selectedCategory == category ? 4 : 2)
                     }
                     .buttonStyle(ScaleButtonStyle())
                 }
@@ -251,9 +251,9 @@ struct DiscoveryFeatureCard: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(Color.orange) // Brand Accent
+                    .background(Color.thriveOrange) // Brand Accent
                     .clipShape(Capsule()) // Clean Capsule
-                    .shadow(color: .orange.opacity(0.4), radius: 5, x: 0, y: 2) // "Lively" Glow
+                    .shadow(color: .thriveOrange.opacity(0.4), radius: 5, x: 0, y: 2) // "Lively" Glow
                 
                 Text(event.title)
                     .font(.system(size: 26, weight: .black))
@@ -311,7 +311,7 @@ struct DiscoveryGridCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(event.category.uppercased())
                     .font(.system(size: 9, weight: .heavy))
-                    .foregroundStyle(Color.orange) // Pop color textual accent
+                    .foregroundStyle(Color.thriveOrange) // Pop color textual accent
                     .padding(.bottom, 2)
                 
                 Text(event.title)
@@ -391,7 +391,7 @@ struct EventScheduleRow: View {
                 // Row 1: Icon (Visual weight matched to Month Text)
                 Image(systemName: "clock.fill")
                     .font(.system(size: 18, weight: .bold)) // Larger Icon
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(.thriveOrange)
                     .frame(height: 24)
                 
                 // Row 2: Time Text

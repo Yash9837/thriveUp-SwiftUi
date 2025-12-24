@@ -183,7 +183,7 @@ struct EventTicketView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: "info.circle.fill")
-                    .foregroundColor(.orange)
+                    .foregroundColor(.thriveOrange)
                 
                 Text("Important Information")
                     .font(.subheadline)
@@ -200,7 +200,7 @@ struct EventTicketView: View {
             .foregroundColor(.secondary)
         }
         .padding(16)
-        .background(Color.orange.opacity(0.1))
+        .background(Color.thriveOrange.opacity(0.1))
         .cornerRadius(12)
     }
     

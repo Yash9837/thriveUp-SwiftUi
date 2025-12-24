@@ -62,7 +62,7 @@ struct EventInsightsDetailView: View {
                             Text("INSIGHTS")
                                 .font(.system(size: 12, weight: .heavy))
                                 .tracking(1)
-                                .foregroundStyle(Color.orange)
+                                .foregroundStyle(Color.thriveOrange)
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
                                 .background(Color.black.opacity(0.6))
@@ -130,10 +130,10 @@ struct EventInsightsDetailView: View {
                             }
                             .frame(height: 190)
                             .background(
-                                LinearGradient(colors: [.orange, .orange.opacity(0.85)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                                LinearGradient(colors: [.thriveOrange, .thriveOrange.opacity(0.85)], startPoint: .topLeading, endPoint: .bottomTrailing)
                             )
                             .clipShape(RoundedRectangle(cornerRadius: 24))
-                            .shadow(color: .orange.opacity(0.3), radius: 8, x: 0, y: 4)
+                            .shadow(color: .thriveOrange.opacity(0.3), radius: 8, x: 0, y: 4)
                             
                             // RIGHT: 2 Stacked Cards
                             VStack(spacing: 10) {
@@ -299,7 +299,7 @@ struct InsightRegistrationRow: View {
     private var statusColor: Color {
         switch registration.status ?? "pending" {
         case "confirmed": return .green
-        case "pending": return .orange
+        case "pending": return .thriveOrange
         case "cancelled": return .red
         default: return .gray
         }

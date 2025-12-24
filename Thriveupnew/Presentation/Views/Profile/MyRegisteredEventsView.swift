@@ -274,7 +274,7 @@ struct MyRegisteredEventsView: View {
         case .all:
             return .blue
         case .pending:
-            return .orange
+            return .thriveOrange
         case .confirmed:
             return .green
         case .cancelled:
@@ -315,7 +315,7 @@ struct DistrictEventTicket: View {
         case "confirmed":
             return .green
         case "pending":
-            return .orange
+            return .thriveOrange
         case "cancelled", "rejected":
             return .red
         default:

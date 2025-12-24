@@ -28,6 +28,9 @@ struct EventDetailView: View {
     @State private var isPressed = false
     @State private var organizerPhotoURL: String?
     @State private var scrollOffset: CGFloat = 0
+    @State private var showChat = false
+    @State private var chatId: String?
+    @State private var isCreatingChat = false
     
     var body: some View {
         NavigationStack {
@@ -67,14 +70,14 @@ struct EventDetailView: View {
                                 Text(event.category.uppercased())
                                     .font(.system(size: 12, weight: .heavy))
                                     .tracking(1)
-                                    .foregroundStyle(Color.orange)
+                                    .foregroundStyle(Color.thriveOrange)
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 6)
                                     .background(Color.black.opacity(0.6)) // Subtle but visible background
                                     .clipShape(Capsule())
                                     .overlay(
                                         Capsule()
-                                            .stroke(Color.orange.opacity(0.5), lineWidth: 1)
+                                            .stroke(Color.thriveOrange.opacity(0.5), lineWidth: 1)
                                     )
                                 
                                 Text(event.title)
@@ -202,7 +205,7 @@ struct EventDetailView: View {
                                     .clipShape(Circle())
                                     .overlay(
                                         Circle()
-                                            .stroke(Color.orange.opacity(0.3), lineWidth: 2)
+                                            .stroke(Color.thriveOrange.opacity(0.3), lineWidth: 2)
                                     )
                                     
                                     VStack(alignment: .leading, spacing: 4) {
@@ -214,18 +217,45 @@ struct EventDetailView: View {
                                         HStack(spacing: 4) {
                                             Image(systemName: "checkmark.seal.fill")
                                                 .font(.system(size: 12))
-                                                .foregroundStyle(.orange)
+                                                .foregroundStyle(.thriveOrange)
                                             Text("Event Organizer")
                                                 .font(.system(size: 12, weight: .semibold))
-                                                .foregroundStyle(.orange)
+                                                .foregroundStyle(.thriveOrange)
                                         }
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 4)
-                                        .background(Color.orange.opacity(0.1))
+                                        .background(Color.thriveOrange.opacity(0.1))
                                         .clipShape(Capsule())
                                     }
                                     
                                     Spacer()
+                                    
+                                    // Message Organizer Button
+                                    if event.organizerId != authViewModel.currentUser?.id {
+                                        Button {
+                                            Task {
+                                                await startChatWithOrganizer()
+                                            }
+                                        } label: {
+                                            HStack(spacing: 6) {
+                                                if isCreatingChat {
+                                                    ProgressView()
+                                                        .tint(.thriveOrange)
+                                                } else {
+                                                    Image(systemName: "message.fill")
+                                                        .font(.system(size: 14))
+                                                }
+                                                Text("Message")
+                                                    .font(.system(size: 14, weight: .semibold))
+                                            }
+                                            .foregroundColor(.white)
+                                            .padding(.horizontal, 16)
+                                            .padding(.vertical, 10)
+                                            .background(Color.thriveOrange)
+                                            .clipShape(Capsule())
+                                        }
+                                        .disabled(isCreatingChat)
+                                    }
                                 }
                             }
                             .padding(24)
@@ -252,7 +282,7 @@ struct EventDetailView: View {
                                     HStack(spacing: 12) {
                                         Image(systemName: "mappin.circle.fill")
                                             .font(.system(size: 24))
-                                            .foregroundStyle(.orange)
+                                            .foregroundStyle(.thriveOrange)
                                         
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(event.location)
@@ -274,7 +304,7 @@ struct EventDetailView: View {
                                         center: CLLocationCoordinate2D(latitude: lat, longitude: lon),
                                         span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
                                     )), annotationItems: [MapPin(coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon))]) { pin in
-                                        MapMarker(coordinate: pin.coordinate, tint: .orange)
+                                        MapMarker(coordinate: pin.coordinate, tint: .thriveOrange)
                                     }
                                     .frame(height: 180)
                                     .clipShape(RoundedRectangle(cornerRadius: 16))
@@ -292,10 +322,10 @@ struct EventDetailView: View {
                                             Text("Open in Maps")
                                                 .font(.system(size: 14, weight: .semibold))
                                         }
-                                        .foregroundStyle(.orange)
+                                        .foregroundStyle(.thriveOrange)
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, 12)
-                                        .background(Color.orange.opacity(0.1))
+                                        .background(Color.thriveOrange.opacity(0.1))
                                         .clipShape(RoundedRectangle(cornerRadius: 12))
                                     }
                                 } else {
@@ -379,6 +409,15 @@ struct EventDetailView: View {
                     RegisteredEventDetailView(
                         registration: registration,
                         event: event
+                    )
+                }
+            }
+            .navigationDestination(isPresented: $showChat) {
+                if let chatId = chatId, let organizerId = event.organizerId {
+                    ChatDetailView(
+                        chatId: chatId,
+                        otherUserId: organizerId,
+                        otherUserName: event.organizerName
                     )
                 }
             }
@@ -530,6 +569,33 @@ struct EventDetailView: View {
             }
         } catch {
             print("Error fetching organizer photo: \(error)")
+        }
+    }
+    
+    private func startChatWithOrganizer() async {
+        guard let currentUserId = authViewModel.currentUser?.id,
+              let organizerId = event.organizerId,
+              organizerId != currentUserId else { return }
+        
+        isCreatingChat = true
+        
+        do {
+            let chatRepository = ChatRepository()
+            let foundChatId = try await chatRepository.findOrCreateDirectChat(
+                currentUserId: currentUserId,
+                otherUserId: organizerId
+            )
+            
+            await MainActor.run {
+                self.chatId = foundChatId
+                self.showChat = true
+                self.isCreatingChat = false
+            }
+        } catch {
+            print("Error creating chat: \(error)")
+            await MainActor.run {
+                isCreatingChat = false
+            }
         }
     }
 }

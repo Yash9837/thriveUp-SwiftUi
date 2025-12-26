@@ -455,7 +455,8 @@ struct EngageView: View {
                                             Task {
                                                 await friendsViewModel.cancelFriendRequest(requestId: request.id, currentUserId: currentUserId)
                                             }
-                                        }
+                                        },
+                                        viewModel: friendsViewModel
                                     )
                                 }
                             }

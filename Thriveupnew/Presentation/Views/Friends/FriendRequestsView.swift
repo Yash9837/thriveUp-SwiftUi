@@ -62,7 +62,8 @@ struct FriendRequestsView: View {
                                         Task {
                                             await viewModel.cancelFriendRequest(requestId: request.id, currentUserId: currentUserId)
                                         }
-                                    }
+                                    },
+                                    viewModel: viewModel
                                 )
                             }
                         }
@@ -192,26 +193,49 @@ struct FriendRequestRow: View {
 struct SentRequestRow: View {
     let request: FriendRequest
     let onCancel: () -> Void
+    @ObservedObject var viewModel: FriendsViewModel
+    @State private var toUser: UserModel?
     
     var body: some View {
         HStack(spacing: 16) {
-            // Avatar Placeholder
+            // Avatar
             ZStack {
                 Circle()
                     .fill(Color.white)
                     .frame(width: 50, height: 50)
                     .shadow(color: Color.black.opacity(0.05), radius: 2, x: 0, y: 1)
                 
-                Image(systemName: "person.fill")
-                    .font(.system(size: 20))
-                    .foregroundColor(.gray.opacity(0.5))
+                if let imageUrl = toUser?.profileImageURL, !imageUrl.isEmpty {
+                    AsyncImage(url: URL(string: imageUrl)) { image in
+                        image.resizable()
+                            .aspectRatio(contentMode: .fill)
+                    } placeholder: {
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 20))
+                            .foregroundColor(.gray.opacity(0.5))
+                    }
+                    .frame(width: 50, height: 50)
+                    .clipShape(Circle())
+                } else {
+                    Image(systemName: "person.fill")
+                        .font(.system(size: 20))
+                        .foregroundColor(.gray.opacity(0.5))
+                        .frame(width: 50, height: 50)
+                }
             }
             
             // Info
             VStack(alignment: .leading, spacing: 4) {
-                Text("Request Sent")
-                    .font(.system(size: 16, weight: .bold, design: .rounded))
-                    .foregroundColor(.primary)
+                if let user = toUser {
+                    Text(user.name)
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .foregroundColor(.primary)
+                } else {
+                    Text("Loading...")
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .foregroundColor(.primary)
+                        .redacted(reason: .placeholder)
+                }
                 
                 Text(timeAgo(from: request.createdAt))
                     .font(.system(size: 13, weight: .medium, design: .rounded))
@@ -238,6 +262,11 @@ struct SentRequestRow: View {
         .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 4)
         .padding(.horizontal, 16)
         .padding(.vertical, 4)
+        .task {
+            if toUser == nil {
+                toUser = await viewModel.getUser(userId: request.toUserId)
+            }
+        }
     }
     
     private func timeAgo(from date: Date) -> String {

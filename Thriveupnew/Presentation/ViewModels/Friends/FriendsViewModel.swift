@@ -130,6 +130,17 @@ class FriendsViewModel: ObservableObject {
         }
     }
     
+    // MARK: - User Info
+    
+    func getUser(userId: String) async -> UserModel? {
+        do {
+            return try await repository.getUser(userId: userId)
+        } catch {
+            print("Failed to fetch user: \(error)")
+            return nil
+        }
+    }
+    
     // MARK: - Search
     
     func searchUsers(query: String, currentUserId: String) async {

@@ -242,6 +242,12 @@ class FriendsRepository: ObservableObject {
     
     // MARK: - Search Users
     
+    /// Get user by ID
+    func getUser(userId: String) async throws -> UserModel? {
+        let document = try await db.collection("users").document(userId).getDocument()
+        return UserModel.fromFirestore(document)
+    }
+    
     /// Search users by name
     func searchUsers(query: String, currentUserId: String, limit: Int = 20) async throws -> [UserModel] {
         guard !query.isEmpty else { return [] }

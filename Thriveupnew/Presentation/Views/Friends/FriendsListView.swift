@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import FirebaseFirestore
 
 struct FriendsListView: View {
     @EnvironmentObject var authViewModel: AuthViewModel
@@ -26,54 +27,87 @@ struct FriendsListView: View {
     }
     
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Color(uiColor: .systemGroupedBackground)
-                    .ignoresSafeArea()
+        ZStack {
+            // MARK: - Canvas Background
+            Color(uiColor: .systemGroupedBackground)
+                .ignoresSafeArea()
+            
+            VStack(spacing: 0) {
+                // Fixed Header
+                HStack(alignment: .bottom) {
+                    Text("Friends")
+                        .font(.system(size: 34, weight: .black))
+                        .foregroundStyle(Color.primary)
+                    Spacer()
+                    Text("\(viewModel.friends.count)")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.white)
+                        .clipShape(Capsule())
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 20)
+                .padding(.bottom, 10)
+                .background(Color(uiColor: .systemGroupedBackground))
                 
                 if viewModel.friends.isEmpty {
+                    Spacer()
                     EmptyFriendsView()
+                    Spacer()
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 0) {
-                            // Search Bar
+                            // Search Bar (Premium)
                             HStack(spacing: 12) {
                                 Image(systemName: "magnifyingglass")
                                     .font(.system(size: 18, weight: .bold))
-                                    .foregroundColor(.secondary)
+                                    .foregroundColor(.thriveOrange)
                                 
                                 TextField("Search friends...", text: $searchText)
-                                    .font(.system(size: 16, weight: .medium, design: .rounded))
+                                    .font(.system(size: 16, weight: .medium))
                                 
                                 if !searchText.isEmpty {
                                     Button { searchText = "" } label: {
                                         Image(systemName: "xmark.circle.fill")
                                             .foregroundColor(.secondary)
                                     }
+                                    .buttonStyle(ScaleButtonStyle())
                                 }
                             }
                             .padding(16)
                             .background(Color.white)
-                            .cornerRadius(16)
-                            .shadow(color: Color.black.opacity(0.05), radius: 5, x: 0, y: 2)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
+                            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            .shadow(color: Color.black.opacity(0.06), radius: 10, x: 0, y: 4)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 16)
                             
-                            ForEach(filteredFriends) { friend in
-                                FriendRowView(
-                                    friendship: friend,
-                                    onMessage: {
-                                        startChat(with: friend)
-                                    },
-                                    onProfile: {
-                                        selectedFriend = friend
-                                        showProfileSheet = true
-                                    },
-                                    onRemove: {
-                                        removeFriend(friend)
-                                    }
-                                )
+                            // MARK: - Friends Grid
+                            let columns = [
+                                GridItem(.flexible(), spacing: 16),
+                                GridItem(.flexible(), spacing: 16)
+                            ]
+                            
+                            LazyVGrid(columns: columns, spacing: 16) {
+                                ForEach(filteredFriends) { friend in
+                                    FriendGridCard(
+                                        friendship: friend,
+                                        onMessage: {
+                                            startChat(with: friend)
+                                        },
+                                        onProfile: {
+                                            selectedFriend = friend
+                                            showProfileSheet = true
+                                        },
+                                        onRemove: {
+                                            removeFriend(friend)
+                                        }
+                                    )
+                                }
                             }
+                            .padding(.horizontal, 20)
+                            .padding(.top, 10)
                             
                             // Bottom padding
                             Color.clear.frame(height: 100)
@@ -81,7 +115,7 @@ struct FriendsListView: View {
                     }
                 }
             }
-            .navigationTitle("Friends (\(viewModel.friends.count))")
+            .navigationBarHidden(true)
             .navigationDestination(isPresented: $showChat) {
                 if let chatId = chatId, let friend = selectedFriend {
                     ChatDetailView(
@@ -98,6 +132,12 @@ struct FriendsListView: View {
             }
             .onDisappear {
                 viewModel.stopListening()
+            }
+            .sheet(isPresented: $showProfileSheet) {
+                if let friend = selectedFriend {
+                    FriendProfileSheetView(friendId: friend.friendId, viewModel: viewModel)
+                        .environmentObject(authViewModel)
+                }
             }
         }
     }
@@ -132,135 +172,212 @@ struct FriendsListView: View {
     }
 }
 
-// MARK: - Friend Row
-
-// MARK: - Friend Row
-
-struct FriendRowView: View {
+// MARK: - Friend Grid Card (Premium ThriveUp Style)
+struct FriendGridCard: View {
     let friendship: Friendship
     let onMessage: () -> Void
     let onProfile: () -> Void
     let onRemove: () -> Void
     
-    @State private var showActionSheet = false
+    @State private var showRemoveConfirmation = false
+    
+    private var cardWidth: CGFloat {
+        (UIScreen.main.bounds.width - 40 - 16) / 2
+    }
     
     var body: some View {
-        HStack(spacing: 16) {
-            // Avatar with styling
-            Button(action: onProfile) {
-                ZStack {
-                    Circle()
-                        .fill(Color.white)
-                        .frame(width: 60, height: 60)
-                        .shadow(color: Color.black.opacity(0.1), radius: 4, x: 0, y: 2)
-                    
-                    AsyncImage(url: URL(string: friendship.friendImageUrl ?? "")) { image in
-                        image.resizable()
-                            .aspectRatio(contentMode: .fill)
-                    } placeholder: {
-                        Image(systemName: "person.fill")
-                            .font(.system(size: 24))
-                            .foregroundColor(.gray.opacity(0.5))
+        VStack(spacing: 0) {
+            // Image with Gradient Overlay & Actions
+            ZStack(alignment: .bottom) {
+                // Profile Image
+                Button(action: onProfile) {
+                    if let urlString = friendship.friendImageUrl, let url = URL(string: urlString) {
+                        AsyncImage(url: url) { image in
+                            image.resizable().aspectRatio(contentMode: .fill)
+                        } placeholder: {
+                            Rectangle().fill(Color(.systemGray6))
+                                .overlay(
+                                    Text(friendship.friendName.prefix(1).uppercased())
+                                        .font(.system(size: 32, weight: .black))
+                                        .foregroundStyle(Color.thriveOrange.opacity(0.4))
+                                )
+                        }
+                        .frame(width: cardWidth, height: cardWidth * 1.15)
+                        .clipped()
+                    } else {
+                        Rectangle().fill(Color(.systemGray6))
+                            .frame(width: cardWidth, height: cardWidth * 1.15)
+                            .overlay(
+                                Text(friendship.friendName.prefix(1).uppercased())
+                                    .font(.system(size: 32, weight: .black))
+                                    .foregroundStyle(Color.thriveOrange.opacity(0.4))
+                            )
                     }
-                    .frame(width: 54, height: 54)
-                    .clipShape(Circle())
                 }
+                .buttonStyle(ScaleButtonStyle())
+                
+                // Gradient overlay for better button visibility
+                LinearGradient(
+                    colors: [.black.opacity(0.5), .clear],
+                    startPoint: .bottom,
+                    endPoint: .center
+                )
+                .frame(height: 80)
+                
+                // Action Buttons Overlay (Bottom Right)
+                HStack(spacing: 10) {
+                    Spacer()
+                    
+                    // Message Button
+                    Button {
+                        let generator = UIImpactFeedbackGenerator(style: .medium)
+                        generator.impactOccurred()
+                        onMessage()
+                    } label: {
+                        Image(systemName: "bubble.left.fill")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 38, height: 38)
+                            .background(Color.thriveOrange)
+                            .clipShape(Circle())
+                            .shadow(color: Color.thriveOrange.opacity(0.4), radius: 6, y: 3)
+                    }
+                    .buttonStyle(ScaleButtonStyle())
+                    
+                    // Remove Friend Button
+                    Button {
+                        showRemoveConfirmation = true
+                    } label: {
+                        Image(systemName: "person.fill.xmark")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 38, height: 38)
+                            .background(Color.red)
+                            .clipShape(Circle())
+                            .shadow(color: Color.red.opacity(0.4), radius: 6, y: 3)
+                    }
+                    .buttonStyle(ScaleButtonStyle())
+                }
+                .padding(12)
             }
-            .buttonStyle(PlainButtonStyle())
             
-            // Info
-            VStack(alignment: .leading, spacing: 4) {
+            // Footer
+            VStack(alignment: .leading, spacing: 6) {
+                Text((friendship.friendCollegeId ?? "STUDENT").uppercased())
+                    .font(.system(size: 9, weight: .heavy))
+                    .foregroundStyle(Color.thriveOrange)
+                    .lineLimit(1)
+                
                 Text(friendship.friendName)
-                    .font(.system(size: 17, weight: .bold, design: .rounded))
-                    .foregroundColor(.primary)
+                    .font(.system(size: 16, weight: .black))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
                 
-                if let collegeId = friendship.friendCollegeId {
-                    Text(collegeId)
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
-                        .foregroundColor(.secondary)
+                HStack {
+                    Text("View Profile")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Image(systemName: "arrow.right.circle.fill")
+                        .font(.system(size: 16))
+                        .foregroundStyle(Color.gray.opacity(0.4))
                 }
+                .padding(.top, 2)
             }
-            
-            Spacer()
-            
-            // Action Buttons
-            HStack(spacing: 8) {
-                Button(action: {
-                    print("👆 Message button tapped for \(friendship.friendName)")
-                    onMessage()
-                }) {
-                    Image(systemName: "bubble.left.fill")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white)
-                        .frame(width: 36, height: 36)
-                        .background(
-                            Circle()
-                                .fill(Color.black)
-                        )
-                        .shadow(color: .black.opacity(0.3), radius: 3, x: 0, y: 2)
-                }
-                .buttonStyle(PlainButtonStyle())
-                
-                Button(action: {
-                    print("👆 More button tapped for \(friendship.friendName)")
-                    showActionSheet = true
-                }) {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.secondary)
-                        .frame(width: 36, height: 36)
-                        .background(
-                            Circle()
-                                .fill(Color.gray.opacity(0.1))
-                        )
-                }
-                .buttonStyle(PlainButtonStyle())
-            }
+            .padding(14)
+            .frame(width: cardWidth, alignment: .leading)
+            .background(Color.white)
         }
-        .padding(16)
-        .background(Color.white)
-        .cornerRadius(20)
-        .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 4)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 4)
-        .confirmationDialog("Friend Options", isPresented: $showActionSheet) {
-            Button("View Profile") {
-                print("👤 View Profile selected for \(friendship.friendName)")
-                onProfile()
-            }
-            Button("Send Message") {
-                print("💬 Send Message selected for \(friendship.friendName)")
-                onMessage()
-            }
-            Button("Unfriend", role: .destructive) {
-                print("❌ Unfriend selected for \(friendship.friendName)")
-                onRemove()
-            }
-            Button("Cancel", role: .cancel) {
-                print("🚫 Dialog cancelled")
-            }
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .shadow(color: Color.black.opacity(0.08), radius: 12, x: 0, y: 6)
+        .alert("Remove Friend?", isPresented: $showRemoveConfirmation) {
+            Button("Cancel", role: .cancel) { }
+            Button("Remove", role: .destructive) { onRemove() }
+        } message: {
+            Text("Are you sure you want to remove \(friendship.friendName) from your friends?")
         }
     }
 }
 
-// MARK: - Empty State
+// MARK: - Empty State (Premium)
 
 struct EmptyFriendsView: View {
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "person.2")
-                .font(.system(size: 64))
-                .foregroundColor(.gray)
+        VStack(spacing: 24) {
+            ZStack {
+                Circle()
+                    .fill(Color.thriveOrange.opacity(0.1))
+                    .frame(width: 120, height: 120)
+                Image(systemName: "person.2.fill")
+                    .font(.system(size: 50))
+                    .foregroundStyle(Color.thriveOrange)
+            }
             
-            Text("No Friends Yet")
-                .font(.system(size: 18, weight: .bold, design: .rounded))
-            
-            Text("Start connecting with people to build your network")
-                .font(.system(size: 15, weight: .medium, design: .rounded))
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
+            VStack(spacing: 8) {
+                Text("No Friends Yet")
+                    .font(.system(size: 22, weight: .black))
+                    .foregroundStyle(.primary)
+                
+                Text("Start connecting with people to build your network")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+            }
         }
-        .padding()
+        .padding(40)
+    }
+}
+
+// MARK: - Friend Profile Sheet View
+struct FriendProfileSheetView: View {
+    let friendId: String
+    let viewModel: FriendsViewModel
+    @EnvironmentObject var authViewModel: AuthViewModel
+    @State private var user: UserModel?
+    @State private var isLoading = true
+    
+    var body: some View {
+        NavigationStack {
+            Group {
+                if isLoading {
+                    ProgressView("Loading...")
+                } else if let user = user {
+                    UserProfileView(user: user)
+                        .environmentObject(authViewModel)
+                        .environmentObject(viewModel)
+                } else {
+                    Text("User not found")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .task {
+            await loadUser()
+        }
+    }
+    
+    private func loadUser() async {
+        isLoading = true
+        do {
+            let db = Firestore.firestore()
+            let doc = try await db.collection("users").document(friendId).getDocument()
+            if let loadedUser = UserModel.fromFirestore(doc) {
+                await MainActor.run {
+                    self.user = loadedUser
+                    self.isLoading = false
+                }
+            } else {
+                await MainActor.run {
+                    self.isLoading = false
+                }
+            }
+        } catch {
+            print("Error loading user: \(error)")
+            await MainActor.run {
+                self.isLoading = false
+            }
+        }
     }
 }
 

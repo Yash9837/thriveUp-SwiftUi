@@ -7,91 +7,78 @@
 
 import SwiftUI
 
+//
+//  GroupsListView.swift
+//  ThriveUp
+//
+//  Created on 12/11/25.
+//
+
+import SwiftUI
+
 struct GroupsListView: View {
     @StateObject private var eventGroupRepository = EventGroupRepository()
-    @StateObject private var userGroupRepository = UserGroupRepository()
     @EnvironmentObject var authViewModel: AuthViewModel
-    @State private var selectedTab = 0
     @State private var searchText = ""
     
     var body: some View {
-        NavigationView {
-            VStack(spacing: 0) {
-                // Segmented Control
-                Picker("Group Type", selection: $selectedTab) {
-                    Text("Event Groups").tag(0)
-                    Text("User Groups").tag(1)
-                }
-                .pickerStyle(.segmented)
-                .padding()
-                
-                // Content
-                if selectedTab == 0 {
-                    eventGroupsList
-                } else {
-                    userGroupsList
-                }
-            }
-            .navigationTitle("Groups")
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button {
-                        // Create new group
-                    } label: {
-                        Image(systemName: "plus.circle.fill")
-                    }
-                }
-            }
-            .onAppear {
-                loadGroups()
-            }
-        }
-    }
-    
-    // MARK: - Event Groups List
-    
-    private var eventGroupsList: some View {
         ZStack {
+            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+            
             if filteredEventGroups.isEmpty {
                 emptyStateView(
                     icon: "calendar.badge.plus",
                     title: "No Event Groups",
-                    message: "Join events to automatically get added to their group chats"
+                    message: "Join events to get added to their group chats",
+                    color: .blue
                 )
             } else {
-                List {
-                    ForEach(filteredEventGroups) { group in
-                        NavigationLink(destination: groupDetailView(eventGroup: group)) {
-                            EventGroupRowView(group: group)
+                ScrollView(showsIndicators: false) {
+                    LazyVStack(spacing: 12) {
+                        // Search Bar
+                        searchBar
+                        
+                        ForEach(filteredEventGroups) { group in
+                            NavigationLink(destination: groupDetailView(eventGroup: group)) {
+                                EventGroupCard(group: group)
+                            }
+                            .buttonStyle(ScaleButtonStyle())
                         }
+                        
+                        Color.clear.frame(height: 100)
                     }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 16)
                 }
-                .searchable(text: $searchText, prompt: "Search event groups")
             }
+        }
+        .onAppear {
+            loadGroups()
         }
     }
     
-    // MARK: - User Groups List
+    // MARK: - Search Bar
     
-    private var userGroupsList: some View {
-        ZStack {
-            if filteredUserGroups.isEmpty {
-                emptyStateView(
-                    icon: "person.3",
-                    title: "No User Groups",
-                    message: "Create or join groups to connect with like-minded people"
-                )
-            } else {
-                List {
-                    ForEach(filteredUserGroups) { group in
-                        NavigationLink(destination: groupDetailView(userGroup: group)) {
-                            UserGroupRowView(group: group)
-                        }
-                    }
+    private var searchBar: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.secondary)
+            
+            TextField("Search event groups...", text: $searchText)
+                .font(.system(size: 15, weight: .medium))
+            
+            if !searchText.isEmpty {
+                Button { searchText = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
                 }
-                .searchable(text: $searchText, prompt: "Search user groups")
             }
         }
+        .padding(14)
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .shadow(color: Color.black.opacity(0.04), radius: 8, y: 3)
     }
     
     // MARK: - Filtered Groups
@@ -105,87 +92,108 @@ struct GroupsListView: View {
         }
     }
     
-    private var filteredUserGroups: [UserGroupModel] {
-        if searchText.isEmpty {
-            return userGroupRepository.userGroups
-        }
-        return userGroupRepository.userGroups.filter { group in
-            group.name.lowercased().contains(searchText.lowercased()) ||
-            (group.description?.lowercased().contains(searchText.lowercased()) ?? false)
-        }
-    }
-    
     // MARK: - Empty State
     
-    private func emptyStateView(icon: String, title: String, message: String) -> some View {
-        VStack(spacing: 16) {
-            Image(systemName: icon)
-                .font(.system(size: 64))
-                .foregroundColor(.gray)
-            Text(title)
-                .font(.title2)
-                .fontWeight(.semibold)
-            Text(message)
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
+    private func emptyStateView(icon: String, title: String, message: String, color: Color) -> some View {
+        VStack(spacing: 24) {
+            Spacer()
+            
+            ZStack {
+                Circle()
+                    .fill(color.opacity(0.1))
+                    .frame(width: 120, height: 120)
+                
+                Image(systemName: icon)
+                    .font(.system(size: 48))
+                    .foregroundStyle(color)
+            }
+            
+            VStack(spacing: 8) {
+                Text(title)
+                    .font(.system(size: 24, weight: .bold))
+                    .foregroundStyle(.primary)
+                
+                Text(message)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 40)
+            }
+            
+            Spacer()
         }
-        .padding()
     }
     
     // MARK: - Detail Views
     
     private func groupDetailView(eventGroup: EventGroupModel) -> some View {
-        VStack(spacing: 16) {
-            Image(systemName: "calendar.circle.fill")
-                .font(.system(size: 64))
-                .foregroundColor(.blue)
-            
-            Text(eventGroup.eventName)
-                .font(.title2)
-                .fontWeight(.bold)
-            
-            Text("\(eventGroup.memberIds.count) members")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-            
-            Text("Group chat coming in next phase")
-                .font(.body)
-                .foregroundColor(.secondary)
-                .padding()
-        }
-        .navigationTitle("Event Group")
-    }
-    
-    private func groupDetailView(userGroup: UserGroupModel) -> some View {
-        VStack(spacing: 16) {
-            Image(systemName: "person.3.fill")
-                .font(.system(size: 64))
-                .foregroundColor(.purple)
-            
-            Text(userGroup.name)
-                .font(.title2)
-                .fontWeight(.bold)
-            
-            if let description = userGroup.description {
-                Text(description)
-                    .font(.body)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
+        ScrollView {
+            VStack(spacing: 24) {
+                // Header Card
+                VStack(spacing: 16) {
+                    ZStack {
+                        Circle()
+                            .fill(LinearGradient(colors: [.blue, .cyan], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .frame(width: 100, height: 100)
+                        
+                        Image(systemName: "calendar.circle.fill")
+                            .font(.system(size: 48))
+                            .foregroundStyle(.white)
+                    }
+                    
+                    Text(eventGroup.eventName)
+                        .font(.system(size: 24, weight: .bold))
+                        .multilineTextAlignment(.center)
+                    
+                    HStack(spacing: 8) {
+                        Image(systemName: "person.3.fill")
+                        .font(.system(size: 12))
+                        Text("\(eventGroup.memberIds.count) members")
+                            .font(.system(size: 14, weight: .semibold))
+                    }
+                    .foregroundStyle(.secondary)
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity)
+                .background(Color.white)
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+                .shadow(color: .black.opacity(0.05), radius: 10, y: 5)
+                
+                // Members List
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Members")
+                        .font(.system(size: 18, weight: .bold))
+                        .padding(.horizontal, 4)
+                    
+                    if eventGroup.memberIds.isEmpty {
+                        Text("No members yet")
+                            .foregroundStyle(.secondary)
+                            .padding()
+                    } else {
+                        ForEach(eventGroup.memberIds, id: \.self) { memberId in
+                            HStack {
+                                    Circle()
+                                        .fill(Color.gray.opacity(0.2))
+                                        .frame(width: 40, height: 40)
+                                        .overlay(Image(systemName: "person.fill").foregroundStyle(.gray))
+                                    
+                                    Text("Member") // Ideally we'd fetch names
+                                        .font(.system(size: 16, weight: .medium))
+                                    
+                                    Spacer()
+                            }
+                            .padding()
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                    }
+                }
             }
-            
-            Text("\(userGroup.memberIds.count) members")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-            
-            Text("Group features coming in next phase")
-                .font(.body)
-                .foregroundColor(.secondary)
-                .padding()
+            .padding(20)
         }
-        .navigationTitle("User Group")
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle("Event Group")
+        .navigationBarTitleDisplayMode(.inline)
     }
     
     // MARK: - Helper Methods
@@ -195,7 +203,6 @@ struct GroupsListView: View {
         Task {
             do {
                 eventGroupRepository.eventGroups = try await eventGroupRepository.fetchUserEventGroups(userId: userId)
-                userGroupRepository.userGroups = try await userGroupRepository.fetchUserGroups(userId: userId)
             } catch {
                 print("Error loading groups: \(error)")
             }
@@ -203,73 +210,50 @@ struct GroupsListView: View {
     }
 }
 
-// MARK: - Event Group Row View
+// MARK: - Event Group Card
 
-struct EventGroupRowView: View {
+struct EventGroupCard: View {
     let group: EventGroupModel
     
     var body: some View {
-        HStack(spacing: 12) {
-            // Icon
+        HStack(spacing: 16) {
+            // Icon with gradient
             ZStack {
                 Circle()
-                    .fill(Color.blue.opacity(0.2))
-                    .frame(width: 50, height: 50)
+                    .fill(LinearGradient(colors: [.blue, .cyan], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 56, height: 56)
                 
-                Image(systemName: "calendar.circle.fill")
-                    .font(.title2)
-                    .foregroundColor(.blue)
+                Image(systemName: "calendar")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(.white)
             }
             
             // Content
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text(group.eventName)
-                    .font(.headline)
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                 
-                Text("\(group.memberIds.count) members")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
+                HStack(spacing: 6) {
+                    Image(systemName: "person.3.fill")
+                        .font(.system(size: 11))
+                    Text("\(group.memberIds.count) members")
+                        .font(.system(size: 13, weight: .medium))
+                }
+                .foregroundStyle(.secondary)
             }
             
             Spacer()
-        }
-        .padding(.vertical, 4)
-    }
-}
-
-// MARK: - User Group Row View
-
-struct UserGroupRowView: View {
-    let group: UserGroupModel
-    
-    var body: some View {
-        HStack(spacing: 12) {
-            // Icon
-            ZStack {
-                Circle()
-                    .fill(Color.purple.opacity(0.2))
-                    .frame(width: 50, height: 50)
-                
-                Image(systemName: "person.3.fill")
-                    .font(.title2)
-                    .foregroundColor(.purple)
-            }
             
-            // Content
-            VStack(alignment: .leading, spacing: 4) {
-                Text(group.name)
-                    .font(.headline)
-                    .lineLimit(1)
-                
-                Text("\(group.memberIds.count) members")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-            }
-            
-            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.tertiary)
         }
-        .padding(.vertical, 4)
+        .padding(16)
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .shadow(color: Color.black.opacity(0.04), radius: 8, y: 4)
     }
 }
 

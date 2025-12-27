@@ -158,7 +158,7 @@ struct UserProfileView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 32))
                         .shadow(color: Color.black.opacity(0.05), radius: 15, x: 0, y: 8)
                         
-                        // Full Width Friend Action Button
+                        // Full Width Friend Action Card (White Card + Gradient Button)
                         friendActionCard
                     }
                     .padding(.horizontal, 20)
@@ -195,84 +195,119 @@ struct UserProfileView: View {
     
     // MARK: - Action Cards
     
+    @State private var flashColor: Color = .clear
+    
     @ViewBuilder
     private var friendActionCard: some View {
-        Button {
-            if friendshipStatus == .none {
-                sendRequest()
+        HStack {
+            // Label Section
+            VStack(alignment: .leading, spacing: 4) {
+                Text(friendActionSubtitle.uppercased())
+                    .font(.system(size: 10, weight: .black))
+                    .tracking(1)
+                    .foregroundStyle(Color.secondary)
+                
+                Text(friendActionTitle)
+                    .font(.system(size: 20, weight: .black)) // 20pt Black
+                    .foregroundStyle(Color.primary)
             }
-        } label: {
-            ZStack(alignment: .center) {
-                Color.thriveOrange
-                
-                // Icon styling (Background graphic)
-                GeometryReader { geo in
-                    Image(systemName: friendActionIcon)
-                        .font(.system(size: 60))
-                        .foregroundStyle(.white.opacity(0.1))
-                        .offset(x: geo.size.width - 60, y: 10)
+            
+            Spacer()
+            
+            // Premium Gradient Pill Button
+            Button {
+                if friendshipStatus == .none {
+                    triggerFlash(.thriveOrange)
+                    sendRequest()
                 }
-                
-                HStack(spacing: 12) {
-                    if isProcessing {
-                        ProgressView()
-                            .tint(.white)
-                    } else {
-                        Image(systemName: friendActionIcon)
-                            .font(.system(size: 24, weight: .bold))
-                            .foregroundStyle(.white)
-                        
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(friendActionTitle)
-                                .font(.system(size: 18, weight: .black))
-                                .foregroundStyle(.white)
-                            
-                            Text(friendActionSubtitle)
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundStyle(.white.opacity(0.8))
-                        }
+            } label: {
+                if isProcessing {
+                    ProgressView()
+                        .tint(.white)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 12)
+                        .background(Color.thriveOrange)
+                        .clipShape(Capsule())
+                } else if friendshipStatus == .accepted {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 14, weight: .black))
+                        Text("FRIENDS")
+                            .font(.system(size: 14, weight: .black))
                     }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+                    .foregroundStyle(.white)
+                    .background(
+                        LinearGradient(colors: [.green, .mint], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    )
+                    .clipShape(Capsule())
+                    .shadow(color: Color.green.opacity(0.4), radius: 6, y: 3)
+                    
+                } else if friendshipStatus == .pending {
+                    Text("PENDING")
+                        .font(.system(size: 14, weight: .black))
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
+                        .foregroundStyle(Color.thriveOrange)
+                        .background(Color.thriveOrange.opacity(0.1))
+                        .clipShape(Capsule())
+                        
+                } else {
+                    // "Add Friend" State
+                    HStack(spacing: 6) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 14, weight: .black))
+                        Text("CONNECT")
+                            .font(.system(size: 14, weight: .black))
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 12)
+                    .foregroundStyle(.white)
+                    .background(
+                        LinearGradient(colors: [Color.thriveOrange, Color.orange], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    )
+                    .clipShape(Capsule())
+                    .shadow(color: Color.thriveOrange.opacity(0.4), radius: 6, y: 3)
                 }
             }
-            .frame(height: 80)
-            .clipShape(RoundedRectangle(cornerRadius: 24))
-            .shadow(color: Color.thriveOrange.opacity(0.3), radius: 8, x: 0, y: 4)
+            .buttonStyle(ScaleButtonStyle())
+            .disabled(friendshipStatus == .pending || isProcessing)
         }
-        .disabled(friendshipStatus != .none || isProcessing)
+        .padding(20)
+        // Background & Flash
+        .background(
+            ZStack {
+                Color.white
+                flashColor.opacity(0.2)
+            }
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 24))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24)
+                .strokeBorder(flashColor == .clear ? Color.clear : flashColor.opacity(0.5), lineWidth: 2)
+        )
+        .shadow(color: Color.black.opacity(0.06), radius: 10, x: 0, y: 5)
     }
     
     // MARK: - Logic Helpers
     
-    private var friendActionIcon: String {
-        switch friendshipStatus {
-        case .accepted: return "person.2.fill"
-        case .pending: return "clock.fill"
-        case .none: return "person.badge.plus"
-        default: return "person.fill"
-        }
-    }
-    
     private var friendActionTitle: String {
         switch friendshipStatus {
-        case .accepted: return "FRIENDS"
-        case .pending: return "PENDING"
-        case .none: return "ADD\nFRIEND"
-        default: return "ADD"
+        case .accepted: return "You are Friends"
+        case .pending: return "Request Sent"
+        case .none: return "Add Friend"
+        default: return "Connect"
         }
     }
     
     private var friendActionSubtitle: String {
         switch friendshipStatus {
-        case .accepted: return "CONNECTED"
-        case .pending: return "WAITING"
-        case .none: return "CONNECT"
+        case .accepted: return "Status"
+        case .pending: return "Status"
+        case .none: return "Action"
         default: return "Action"
         }
-    }
-    
-    // Computed property for "Message" availability
-    private var canMessage: Bool {
-        friendshipStatus == .accepted
     }
     
     private func loadFriendshipStatus() async {
@@ -287,7 +322,7 @@ struct UserProfileView: View {
         Task {
             await friendsViewModel.sendFriendRequest(
                 from: currentUser,
-                to: user.id
+                to: user
             )
             
             await loadFriendshipStatus()
@@ -295,6 +330,15 @@ struct UserProfileView: View {
             await MainActor.run {
                 isProcessing = false
             }
+        }
+    }
+    
+    private func triggerFlash(_ color: Color) {
+        withAnimation(.easeIn(duration: 0.1)) {
+            flashColor = color
+        }
+        withAnimation(.easeOut(duration: 0.4).delay(0.2)) {
+            flashColor = .clear
         }
     }
 }
@@ -309,8 +353,8 @@ fileprivate struct UserProfileBentoFlowCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text(title)
-                    .font(.system(size: 12, weight: .heavy))
+                Text(title.uppercased())
+                    .font(.system(size: 10, weight: .black)) // 10pt Black Uppercase
                     .tracking(1)
                     .foregroundStyle(color)
                     .padding(.horizontal, 8)
@@ -334,7 +378,7 @@ fileprivate struct UserProfileBentoFlowCard: View {
         }
         .padding(20)
         .background(Color.white)
-        .clipShape(RoundedRectangle(cornerRadius: 32))
+        .clipShape(RoundedRectangle(cornerRadius: 24)) // 24pt
         .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 5)
     }
 }

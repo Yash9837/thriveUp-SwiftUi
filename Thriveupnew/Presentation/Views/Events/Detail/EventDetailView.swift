@@ -179,6 +179,7 @@ struct EventDetailView: View {
                             
                             // MARK: - Organizer Card
                             VStack(alignment: .leading, spacing: 16) {
+                                // Standard Header (Consistent with ABOUT/LOCATION)
                                 HStack {
                                     Text("ORGANIZER")
                                         .font(.system(size: 12, weight: .heavy))
@@ -191,6 +192,7 @@ struct EventDetailView: View {
                                     Spacer()
                                 }
                                 
+                                // Profile Info Row
                                 HStack(spacing: 16) {
                                     // Organizer Photo
                                     AsyncImage(url: URL(string: organizerPhotoURL ?? "")) { image in
@@ -199,13 +201,13 @@ struct EventDetailView: View {
                                     } placeholder: {
                                         Image(systemName: "person.circle.fill")
                                             .resizable()
-                                            .foregroundStyle(.gray.opacity(0.5))
+                                            .foregroundStyle(.gray.opacity(0.3))
                                     }
-                                    .frame(width: 56, height: 56)
+                                    .frame(width: 60, height: 60)
                                     .clipShape(Circle())
                                     .overlay(
                                         Circle()
-                                            .stroke(Color.thriveOrange.opacity(0.3), lineWidth: 2)
+                                            .stroke(Color.gray.opacity(0.1), lineWidth: 1)
                                     )
                                     
                                     VStack(alignment: .leading, spacing: 4) {
@@ -213,49 +215,41 @@ struct EventDetailView: View {
                                             .font(.system(size: 18, weight: .bold))
                                             .foregroundStyle(.primary)
                                         
-                                        // Organizer Badge
+                                        // Clean Badge
                                         HStack(spacing: 4) {
                                             Image(systemName: "checkmark.seal.fill")
-                                                .font(.system(size: 12))
+                                                .font(.system(size: 14))
                                                 .foregroundStyle(.thriveOrange)
                                             Text("Event Organizer")
-                                                .font(.system(size: 12, weight: .semibold))
-                                                .foregroundStyle(.thriveOrange)
+                                                .font(.system(size: 14, weight: .medium))
+                                                .foregroundStyle(.secondary)
                                         }
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 4)
-                                        .background(Color.thriveOrange.opacity(0.1))
-                                        .clipShape(Capsule())
                                     }
-                                    
-                                    Spacer()
-                                    
-                                    // Message Organizer Button
-                                    if event.organizerId != authViewModel.currentUser?.id {
-                                        Button {
-                                            Task {
-                                                await startChatWithOrganizer()
-                                            }
-                                        } label: {
-                                            HStack(spacing: 6) {
-                                                if isCreatingChat {
-                                                    ProgressView()
-                                                        .tint(.thriveOrange)
-                                                } else {
-                                                    Image(systemName: "message.fill")
-                                                        .font(.system(size: 14))
-                                                }
-                                                Text("Message")
+                                }
+                                
+                                // Full Width Message Button (Consistent with Maps Button)
+                                if event.organizerId != authViewModel.currentUser?.id {
+                                    Button {
+                                        Task {
+                                            await startChatWithOrganizer()
+                                        }
+                                    } label: {
+                                        HStack {
+                                            if isCreatingChat {
+                                                ProgressView().tint(.thriveOrange)
+                                            } else {
+                                                Image(systemName: "bubble.left.fill")
+                                                Text("Message Organizer")
                                                     .font(.system(size: 14, weight: .semibold))
                                             }
-                                            .foregroundColor(.white)
-                                            .padding(.horizontal, 16)
-                                            .padding(.vertical, 10)
-                                            .background(Color.thriveOrange)
-                                            .clipShape(Capsule())
                                         }
-                                        .disabled(isCreatingChat)
+                                        .foregroundStyle(.thriveOrange)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 12)
+                                        .background(Color.thriveOrange.opacity(0.1))
+                                        .clipShape(RoundedRectangle(cornerRadius: 12))
                                     }
+                                    .disabled(isCreatingChat)
                                 }
                             }
                             .padding(24)

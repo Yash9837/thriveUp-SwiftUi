@@ -58,4 +58,24 @@ class StorageRepository {
             throw StorageError.uploadFailed
         }
     }
+    
+    // MARK: - Upload Audio
+    
+    func uploadAudio(url: URL, folder: String) async throws -> String {
+        let filename = UUID().uuidString + ".m4a"
+        let ref = storage.reference().child(folder).child(filename)
+        
+        let metadata = StorageMetadata()
+        metadata.contentType = "audio/m4a"
+        
+        do {
+            let data = try Data(contentsOf: url)
+            _ = try await ref.putDataAsync(data, metadata: metadata)
+            let downloadURL = try await ref.downloadURL()
+            return downloadURL.absoluteString
+        } catch {
+            print("❌ Failed to upload audio: \(error.localizedDescription)")
+            throw StorageError.uploadFailed
+        }
+    }
 }

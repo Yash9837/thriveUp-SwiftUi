@@ -18,6 +18,7 @@ enum MessageType: String, Codable {
     case image
     case video
     case file
+    case audio
 }
 
 struct ChatMessage: Identifiable, Equatable, Codable {
@@ -108,14 +109,23 @@ struct ChatThread: Identifiable, Equatable {
     var lastMessageTime: Date?
     var unreadCount: Int
     
+    // New fields for Group Chat support
+    let type: String // "direct" or "group"
+    var groupName: String?
+    var groupImageURL: String?
+    
     init(id: String, participantIds: [String], participantNames: [String],
-         lastMessage: String? = nil, lastMessageTime: Date? = nil, unreadCount: Int = 0) {
+         lastMessage: String? = nil, lastMessageTime: Date? = nil, unreadCount: Int = 0,
+         type: String = "direct", groupName: String? = nil, groupImageURL: String? = nil) {
         self.id = id
         self.participantIds = participantIds
         self.participantNames = participantNames
         self.lastMessage = lastMessage
         self.lastMessageTime = lastMessageTime
         self.unreadCount = unreadCount
+        self.type = type
+        self.groupName = groupName
+        self.groupImageURL = groupImageURL
     }
     
     static func fromFirestore(_ document: DocumentSnapshot) -> ChatThread? {
@@ -127,31 +137,41 @@ struct ChatThread: Identifiable, Equatable {
             participantNames: data["participantNames"] as? [String] ?? [],
             lastMessage: data["lastMessage"] as? String,
             lastMessageTime: (data["lastMessageTime"] as? Timestamp)?.dateValue(),
-            unreadCount: data["unreadCount"] as? Int ?? 0
+            unreadCount: data["unreadCount"] as? Int ?? 0,
+            type: data["type"] as? String ?? "direct",
+            groupName: data["groupName"] as? String,
+            groupImageURL: data["groupImageURL"] as? String
         )
     }
     
     func otherParticipantName(currentUserId: String) -> String {
-        print("🔍 otherParticipantName - currentUserId: \(currentUserId)")
-        print("🔍 participantIds: \(participantIds)")
-        print("🔍 participantNames: \(participantNames)")
-        
-        if let index = participantIds.firstIndex(of: currentUserId) {
-            let otherIndex = index == 0 ? 1 : 0
-            print("🔍 Current user index: \(index), Other user index: \(otherIndex)")
-            
-            if otherIndex < participantNames.count {
-                let name = participantNames[otherIndex]
-                print("✅ Found other participant name: \(name)")
-                return name
-            } else {
-                print("⚠️ Other index \(otherIndex) out of bounds for participantNames array (count: \(participantNames.count))")
-            }
-        } else {
-            print("⚠️ Current user ID not found in participantIds array")
+        // If it's a group with a name, return the group name
+        if type == "group", let name = groupName, !name.isEmpty {
+            return name
         }
         
-        print("❌ Returning 'Unknown'")
+        // Check standard 2-person direct chat
+        if participantIds.count == 2 {
+            if let index = participantIds.firstIndex(of: currentUserId) {
+                let otherIndex = index == 0 ? 1 : 0
+                if otherIndex < participantNames.count {
+                    return participantNames[otherIndex]
+                }
+            }
+        }
+        
+        // Fallback for unnamed groups or issues: Join names
+        let otherNames = participantNames.enumerated().compactMap { index, name in
+            if index < participantIds.count && participantIds[index] != currentUserId {
+                return name
+            }
+            return nil
+        }
+        
+        if !otherNames.isEmpty {
+            return otherNames.joined(separator: ", ")
+        }
+        
         return "Unknown"
     }
     
@@ -159,7 +179,8 @@ struct ChatThread: Identifiable, Equatable {
         var dict: [String: Any] = [
             "participants": participantIds,
             "participantNames": participantNames,
-            "unreadCount": unreadCount
+            "unreadCount": unreadCount,
+            "type": type
         ]
         
         if let lastMessage = lastMessage {
@@ -167,6 +188,12 @@ struct ChatThread: Identifiable, Equatable {
         }
         if let lastMessageTime = lastMessageTime {
             dict["lastMessageTimestamp"] = Timestamp(date: lastMessageTime)
+        }
+        if let groupName = groupName {
+            dict["groupName"] = groupName
+        }
+        if let groupImageURL = groupImageURL {
+            dict["groupImageURL"] = groupImageURL
         }
         
         return dict

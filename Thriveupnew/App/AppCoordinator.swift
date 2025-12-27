@@ -92,6 +92,7 @@ struct SplashScreenView: View {
 
 struct MainTabView: View {
     @EnvironmentObject var authViewModel: AuthViewModel
+    @EnvironmentObject var appState: AppState
     @State private var selectedTab = 0
     
     init() {
@@ -131,10 +132,10 @@ struct MainTabView: View {
                     }
                     .tag(2)
                 
-                // Groups
-                GroupsListView()
+                // People (Discovery & Friends)
+                PeopleView()
                     .tabItem {
-                        Label("Groups", systemImage: selectedTab == 3 ? "person.3.fill" : "person.3")
+                        Label("People", systemImage: selectedTab == 3 ? "person.2.circle.fill" : "person.2.circle")
                     }
                     .tag(3)
                 
@@ -149,32 +150,34 @@ struct MainTabView: View {
             .tint(.brandPrimary)
             
             // Profile image overlay on tab bar
-            Button {
-                selectedTab = 4
-            } label: {
-                if let url = authViewModel.currentUser?.profileImageURL,
-                   !url.isEmpty {
-                    AsyncImage(url: URL(string: url)) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
+            if !appState.isTabOverlayHidden {
+                Button {
+                    selectedTab = 4
+                } label: {
+                    if let url = authViewModel.currentUser?.profileImageURL,
+                       !url.isEmpty {
+                        AsyncImage(url: URL(string: url)) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            Image(systemName: "person.crop.circle.fill")
+                                .resizable()
+                                .foregroundColor(.gray)
+                        }
+                    } else {
                         Image(systemName: "person.crop.circle.fill")
                             .resizable()
                             .foregroundColor(.gray)
                     }
-                } else {
-                    Image(systemName: "person.crop.circle.fill")
-                        .resizable()
-                        .foregroundColor(.gray)
                 }
+                .frame(width: 37, height: 37)
+                .clipShape(Circle())
+                .overlay(
+                    Circle()
+                        .stroke(selectedTab == 4 ? Color.thriveOrange : Color.clear, lineWidth: 2)
+                )
+                .padding(.trailing, 44)
+                .padding(.bottom, 1)
             }
-            .frame(width: 37, height: 37)
-            .clipShape(Circle())
-            .overlay(
-                Circle()
-                    .stroke(selectedTab == 4 ? Color.thriveOrange : Color.clear, lineWidth: 2)
-            )
-            .padding(.trailing, 44)
-            .padding(.bottom, 1)
         }
     }
 }

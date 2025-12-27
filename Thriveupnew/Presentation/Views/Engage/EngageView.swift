@@ -16,129 +16,177 @@ struct EngageView: View {
     @State private var selectedSegment = 0
     @State private var searchText = ""
     @State private var showChat = false
+    @State private var showNewChat = false
     @State private var selectedChatId: String?
     @State private var selectedFriend: Friendship?
     @State private var isCleaningDuplicates = false
     @State private var showCleanupAlert = false
     @State private var cleanupMessage = ""
+    @State private var personalSubTab = 0
 
-    @State private var showRequestsSheet = false
+
     @Namespace private var animationNamespace
+    @FocusState private var isSearchFocused: Bool
     
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                // Minimalist Tab Bar
+            ZStack(alignment: .top) {
+                // Background
+                Color(uiColor: .systemGroupedBackground)
+                    .ignoresSafeArea()
+                
                 VStack(spacing: 0) {
-                    HStack(spacing: 0) {
-                        ForEach(["Chats", "Friends", "Find"], id: \.self) { tab in
-                            let index = ["Chats", "Friends", "Find"].firstIndex(of: tab) ?? 0
-                            let isSelected = selectedSegment == index
+                    // MARK: - 1. Custom Header & Filter Row
+                    VStack(spacing: 16) {
+                        // Header Row
+                        HStack(alignment: .center) {
+                            Text("Engage")
+                                .font(.system(size: 34, weight: .black))
+                                .foregroundStyle(Color.primary)
+                                .tracking(-1)
                             
-                            Button {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                    selectedSegment = index
+                            Spacer()
+                            
+                            // New Chat Button - Show only on Personal tab
+                            if selectedSegment == 0 {
+                                Button {
+                                    showNewChat = true
+                                } label: {
+                                    Image(systemName: "plus")
+                                        .font(.system(size: 20, weight: .semibold))
+                                        .foregroundStyle(.black)
+                                        .frame(width: 44, height: 44)
+                                        .background(Color(uiColor: .systemGray6))
+                                        .clipShape(Circle())
                                 }
-                            } label: {
-                                VStack(spacing: 8) {
+                                .transition(.scale.combined(with: .opacity))
+                            }
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 12)
+                        .background(Color.white)
+                        
+                        // MARK: - Filter Segments (Personal / Events)
+                        HStack(spacing: 0) {
+                            ForEach(["Personal", "Events"], id: \.self) { tab in
+                                let index = ["Personal", "Events"].firstIndex(of: tab) ?? 0
+                                let isSelected = selectedSegment == index
+                                
+                                Button {
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                        selectedSegment = index
+                                    }
+                                } label: {
                                     Text(tab)
-                                        .font(.system(size: 16, weight: isSelected ? .bold : .medium, design: .rounded))
-                                        .foregroundColor(isSelected ? .thriveOrange : .gray)
+                                        .font(.system(size: 14, weight: .bold))
+                                        .foregroundStyle(isSelected ? .white : .primary.opacity(0.6))
+                                        .frame(height: 38)
                                         .frame(maxWidth: .infinity)
+                                        .background(
+                                            ZStack {
+                                                if isSelected {
+                                                    Capsule()
+                                                        .fill(Color.black)
+                                                        .matchedGeometryEffect(id: "ActiveMainTab", in: animationNamespace)
+                                                }
+                                            }
+                                        )
+                                }
+                                .buttonStyle(PlainButtonStyle())
+                            }
+                        }
+                        .padding(4)
+                        .background(Capsule().fill(Color.white))
+                        .shadow(color: Color.black.opacity(0.05), radius: 10, y: 5)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 10)
+                        
+                        // MARK: - Personal Tab Sub-Header (Single Row: Search + Filter)
+                        if selectedSegment == 0 {
+                            HStack(spacing: 12) {
+                                // Search Bar
+                                HStack(spacing: 8) {
+                                    Image(systemName: "magnifyingglass")
+                                        .font(.system(size: 16, weight: .semibold))
+                                        .foregroundStyle(Color.secondary)
                                     
-                                    // Indicator
-                                    ZStack {
-                                        if isSelected {
-                                            RoundedRectangle(cornerRadius: 2)
-                                                .fill(Color.thriveOrange)
-                                                .frame(height: 3)
-                                                .matchedGeometryEffect(id: "TabIndicator", in: animationNamespace)
-                                        } else {
-                                            // Invisible placeholder to keep height consistent
-                                            Rectangle()
-                                                .fill(Color.clear)
-                                                .frame(height: 3)
+                                    TextField("Search chats...", text: $searchText)
+                                        .font(.system(size: 16, weight: .medium))
+                                        .focused($isSearchFocused)
+                                    
+                                    if !searchText.isEmpty {
+                                        Button { searchText = "" } label: {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .foregroundStyle(Color.secondary)
                                         }
                                     }
                                 }
-                                .padding(.top, 12)
-                                .contentShape(Rectangle())
-                            }
-                        }
-                    }
-                    .background(Color.white)
-                    
-                    Divider()
-                        .opacity(0.5)
-                }
-                .background(Color.white)
-                
-                // Scrollable Content based on selection
-                TabView(selection: $selectedSegment) {
-                    chatsView
-                        .tag(0)
-                    
-                    friendsView
-                        .tag(1)
-                    
-                    searchView
-                        .tag(2)
-                }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-            }
-            .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("Engage")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button {
-                        showRequestsSheet = true
-                    } label: {
-                        ZStack(alignment: .topTrailing) {
-                            Image(systemName: "person.badge.plus")
-                                .font(.system(size: 20))
-                            
-                            if !friendsViewModel.pendingRequests.isEmpty {
-                                Circle()
-                                    .fill(Color.red)
-                                    .frame(width: 10, height: 10)
-                                    .offset(x: 4, y: -4)
-                            }
-                        }
-                    }
-                }
-                
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Menu {
-                        Button {
-                            cleanupAllDuplicates()
-                        } label: {
-                            Label("Clean Duplicate Chats", systemImage: "trash.circle")
-                        }
-                        
-                        Button {
-                            refreshChats()
-                        } label: {
-                            Label("Refresh Chats", systemImage: "arrow.clockwise")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.system(size: 20))
-                    }
-                }
-            }
-            .sheet(isPresented: $showRequestsSheet) {
-                NavigationStack {
-                    requestsView
-                        .navigationTitle("Friend Requests")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .navigationBarTrailing) {
-                                Button("Done") {
-                                    showRequestsSheet = false
+                                .padding(.horizontal, 16)
+                                .frame(height: 46)
+                                .background(Color.white)
+                                .clipShape(Capsule())
+                                .shadow(color: Color.black.opacity(0.05), radius: 10, y: 5)
+                                
+                                // Filter Menu Button
+                                Menu {
+                                    Button { personalSubTab = 0 } label: {
+                                        Label("All Chats", systemImage: personalSubTab == 0 ? "checkmark" : "")
+                                    }
+                                    Button { personalSubTab = 1 } label: {
+                                        Label("Direct Messages", systemImage: personalSubTab == 1 ? "checkmark" : "")
+                                    }
+                                    Button { personalSubTab = 2 } label: {
+                                        Label("Groups", systemImage: personalSubTab == 2 ? "checkmark" : "")
+                                    }
+                                } label: {
+                                    ZStack {
+                                        Circle()
+                                            .fill(personalSubTab == 0 ? Color.white : Color.black)
+                                            .frame(width: 46, height: 46)
+                                        
+                                        Image(systemName: "line.3.horizontal.decrease.circle")
+                                            .font(.system(size: 20, weight: .semibold))
+                                            .foregroundStyle(personalSubTab == 0 ? .black : .white)
+                                    }
+                                    .shadow(color: Color.black.opacity(0.05), radius: 10, y: 5)
                                 }
                             }
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, 10)
+                            .zIndex(9)
                         }
+                        
+                        // MARK: - Content Views
+                        ZStack {
+                            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+                            
+                            if selectedSegment == 0 {
+                                chatsView
+                                    .transition(.opacity)
+                            } else {
+                                // Simple placeholder for Events tab for now
+                                Text("Events Coming Soon")
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .transition(.opacity)
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationBarHidden(true)
+            
+            // Destinations/Sheets
+            .sheet(isPresented: $showNewChat) {
+                if selectedSegment == 0 {
+                    NewChatView(
+                        friendsViewModel: friendsViewModel,
+                        chatRepository: chatRepository,
+                        onChatSelected: { chatId, friend in
+                            selectedChatId = chatId
+                            selectedFriend = friend
+                            showChat = true
+                        }
+                    )
                 }
             }
             .navigationDestination(isPresented: $showChat) {
@@ -151,37 +199,24 @@ struct EngageView: View {
                     )
                 }
             }
-            .onAppear {
-                loadData()
-            }
-            .onDisappear {
-                friendsViewModel.stopListening()
-            }
+            .onAppear { loadData() }
+            .onDisappear { friendsViewModel.stopListening() }
+            
+            // Loading Overlay
             .overlay {
                 if isCleaningDuplicates {
                     ZStack {
-                        Color.black.opacity(0.4)
-                            .ignoresSafeArea()
-                        
+                        Color.black.opacity(0.6).ignoresSafeArea()
                         VStack(spacing: 16) {
-                            ProgressView()
-                                .scaleEffect(1.5)
-                                .tint(.white)
-                            Text("Cleaning up duplicates...")
-                                .foregroundColor(.white)
-                                .font(.headline)
+                            ProgressView().tint(.white).scaleEffect(1.2)
+                            Text("Cleaning Up...").font(.headline).foregroundStyle(.white)
                         }
-                        .padding(32)
-                        .background(Color(.systemGray6))
-                        .cornerRadius(16)
                     }
                 }
             }
-            .alert("Cleanup Complete", isPresented: $showCleanupAlert) {
+            .alert("Status", isPresented: $showCleanupAlert) {
                 Button("OK", role: .cancel) { }
-            } message: {
-                Text(cleanupMessage)
-            }
+            } message: { Text(cleanupMessage) }
         }
     }
     
@@ -195,252 +230,83 @@ struct EngageView: View {
             if chatRepository.chats.isEmpty {
                 VStack(spacing: 24) {
                     Spacer()
-                    
-                    ZStack {
-                        Circle()
-                            .fill(Color.thriveOrange.opacity(0.1))
-                            .frame(width: 120, height: 120)
-                        
-                        Image(systemName: "bubble.left.and.bubble.right.fill")
-                            .font(.system(size: 50))
-                            .foregroundColor(.thriveOrange)
-                    }
-                    
-                    VStack(spacing: 8) {
-                        Text("No Conversations Yet")
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
-                            .foregroundColor(.primary)
-                        
-                        Text("Connect with friends to start chatting")
-                            .font(.system(size: 16, weight: .medium, design: .rounded))
-                            .foregroundColor(.secondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 40)
-                    }
-                    
-                    Button {
-                        selectedSegment = 2 // Go to Find
-                    } label: {
-                        Text("Find Friends")
-                            .font(.system(size: 16, weight: .semibold, design: .rounded))
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(Color.black)
-                            .cornerRadius(16)
-                            .shadow(color: .black.opacity(0.3), radius: 5, x: 0, y: 3)
-                    }
-                    .padding(.horizontal, 40)
-                    .padding(.top, 8)
-                    
-                    Spacer()
-                }
-            } else { // ... (ScrollView content mostly standard but checking elements)
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        // Search Bar
-                        HStack(spacing: 12) {
-                            Image(systemName: "magnifyingglass")
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundColor(.secondary)
-                            
-                            TextField("Search conversations...", text: $searchText)
-                                .font(.system(size: 16, weight: .medium, design: .rounded))
-                            
-                            if !searchText.isEmpty {
-                                Button { searchText = "" } label: {
-                                    Image(systemName: "xmark.circle.fill")
-                                        .foregroundColor(.secondary)
-                                }
-                            }
-                        }
-                        .padding(16)
-                        .background(Color.white)
-                        .cornerRadius(16)
-                        .shadow(color: Color.black.opacity(0.05), radius: 5, x: 0, y: 2)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        
-                        // Chats
-                        ForEach(filteredChats) { chat in
-                            Button {
-                                // Navigate to chat
-                                let currentUserId = authViewModel.currentUser?.id ?? ""
-                                let otherUserId = chat.participantIds.first(where: { $0 != currentUserId }) ?? ""
-                                
-                                selectedFriend = Friendship(
-                                    id: "",
-                                    userId: currentUserId,
-                                    friendId: otherUserId,
-                                    friendName: chat.otherParticipantName(currentUserId: currentUserId),
-                                    friendImageUrl: nil,
-                                    friendCollegeId: nil
-                                )
-                                selectedChatId = chat.id
-                                showChat = true
-                            } label: {
-                                ChatRowView(chat: chat, currentUserId: authViewModel.currentUser?.id ?? "")
-                            }
-                            .buttonStyle(PlainButtonStyle())
-                        }
-                        
-                        // Bottom padding
-                        Color.clear.frame(height: 100)
-                    }
-                    .padding(.top, 8)
-                }
-            }
-        }
-    }
-    
-    // MARK: - Friends View
-    
-    private var friendsView: some View {
-        ZStack {
-            Color(uiColor: .systemGroupedBackground)
-                .ignoresSafeArea()
-            
-            if friendsViewModel.friends.isEmpty {
-                VStack(spacing: 24) {
-                    Spacer()
-                    
-                    ZStack {
-                        Circle()
-                            .fill(Color.thriveOrange.opacity(0.1))
-                            .frame(width: 120, height: 120)
-                        
-                        Image(systemName: "person.2.fill")
-                            .font(.system(size: 50))
-                            .foregroundColor(.thriveOrange)
-                    }
-                    
-                    VStack(spacing: 8) {
-                        Text("No Friends Yet")
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
-                            .foregroundColor(.primary)
-                        
-                        Text("Search and connect with people\nto build your network")
-                            .font(.system(size: 16, weight: .medium, design: .rounded))
-                            .foregroundColor(.secondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 40)
-                    }
-                    
-                    Button {
-                        selectedSegment = 2 // Switch to Find
-                    } label: {
-                        Text("Find Friends")
-                            .font(.system(size: 16, weight: .semibold, design: .rounded))
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(Color.black)
-                            .cornerRadius(16)
-                            .shadow(color: .black.opacity(0.3), radius: 5, x: 0, y: 3)
-                    }
-                    .padding(.horizontal, 40)
-                    .padding(.top, 8)
-                    
+                    // Empty State ...
+                    Text("No Chats Yet").font(.headline).foregroundStyle(.secondary)
                     Spacer()
                 }
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        // Search Bar
-                        HStack(spacing: 12) {
-                            Image(systemName: "magnifyingglass")
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundColor(.secondary)
+                ScrollView(showsIndicators: false) {
+                    LazyVStack(spacing: 16) {
+                        // Chats List
+                        if filteredChats.isEmpty {
+                            ContentUnavailableView.search(text: searchText)
+                                .padding(.top, 60)
+                        } else {
+                            // Spacer for header
+                            Color.clear.frame(height: 10)
                             
-                            TextField("Search friends...", text: $searchText)
-                                .font(.system(size: 16, weight: .medium, design: .rounded))
-                            
-                            if !searchText.isEmpty {
-                                Button { searchText = "" } label: {
-                                    Image(systemName: "xmark.circle.fill")
-                                        .foregroundColor(.secondary)
-                                }
-                            }
-                        }
-                        .padding(16)
-                        .background(Color.white)
-                        .cornerRadius(16)
-                        .shadow(color: Color.black.opacity(0.05), radius: 5, x: 0, y: 2)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        
-                        // Filter Logic for Friends
-                        let filteredFriends = searchText.isEmpty ? friendsViewModel.friends : friendsViewModel.friends.filter { $0.friendName.lowercased().contains(searchText.lowercased()) }
-                        
-                        ForEach(filteredFriends) { friend in
-                            FriendRowView(
-                                friendship: friend,
-                                onMessage: {
-                                    startChat(with: friend)
-                                },
-                                onProfile: {
-                                    // Make sure to define selectedFriend property
-                                    selectedFriend = friend
-                                    // Assuming showProfileSheet exists or handle navigation
-                                    // Logic for profile sheet seems missing in EngageView state, adding todo
-                                    print("Show profile for \(friend.friendName)")
-                                },
-                                onRemove: {
-                                    removeFriend(friend)
-                                }
-                            )
-                        }
-                        
-                        // Bottom padding
-                        Color.clear.frame(height: 100)
-                    }
-                    .padding(.top, 8)
-                }
-            }
-        }
-    }
-    
-    // MARK: - Requests View
-    
-    private var requestsView: some View {
-        ZStack {
-            Color(uiColor: .systemGroupedBackground)
-                .ignoresSafeArea()
-            
-            if friendsViewModel.pendingRequests.isEmpty && friendsViewModel.sentRequests.isEmpty {
-                EmptyRequestsView()
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 24) {
-                        // Pending Requests Section
-                        if !friendsViewModel.pendingRequests.isEmpty {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Text("Pending Requests (\(friendsViewModel.pendingRequests.count))")
-                                    .font(.system(size: 18, weight: .bold, design: .rounded))
-                                    .padding(.horizontal, 16)
-                                
-                                ForEach(friendsViewModel.pendingRequests) { request in
-                                    FriendRequestRow(
-                                        request: request,
-                                        onAccept: {
-                                            Task {
-                                                await friendsViewModel.acceptFriendRequest(request: request)
-                                            }
-                                        },
-                                        onReject: {
-                                            Task {
-                                                await friendsViewModel.rejectFriendRequest(requestId: request.id)
-                                            }
-                                        },
-                                        onTapProfile: {
-                                            // TODO: Show profile
-                                        }
+                            ForEach(filteredChats) { chat in
+                                Button {
+                                    let currentUserId = authViewModel.currentUser?.id ?? ""
+                                    let otherUserId = chat.participantIds.first(where: { $0 != currentUserId }) ?? ""
+                                    
+                                    selectedFriend = Friendship(
+                                        id: "",
+                                        userId: currentUserId,
+                                        friendId: otherUserId,
+                                        friendName: chat.otherParticipantName(currentUserId: currentUserId),
+                                        friendImageUrl: nil,
+                                        friendCollegeId: nil
                                     )
+                                    selectedChatId = chat.id
+                                    showChat = true
+                                } label: {
+                                    PremiumChatRow(chat: chat, currentUserId: authViewModel.currentUser?.id ?? "")
+                                }
+                                .buttonStyle(ScaleButtonStyle())
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    Button(role: .destructive) {
+                                        Task {
+                                            try? await chatRepository.deleteChat(chatId: chat.id, userId: authViewModel.currentUser?.id ?? "")
+                                            refreshChats()
+                                        }
+                                    } label: {
+                                        Label("Delete", systemImage: "trash")
+                                    }
+                                    
+                                    Button {
+                                        Task {
+                                            try? await chatRepository.muteChat(chatId: chat.id, userId: authViewModel.currentUser?.id ?? "", isMuted: true)
+                                        }
+                                    } label: {
+                                        Label("Mute", systemImage: "bell.slash")
+                                    }
+                                    .tint(.orange)
+                                }
+                                .contextMenu {
+                                    Button(role: .destructive) {
+                                        Task {
+                                            try? await chatRepository.deleteChat(chatId: chat.id, userId: authViewModel.currentUser?.id ?? "")
+                                            refreshChats()
+                                        }
+                                    } label: {
+                                        Label("Delete Chat", systemImage: "trash")
+                                    }
+                                    
+                                    Button {
+                                        Task {
+                                            let currentUserId = authViewModel.currentUser?.id ?? ""
+                                            let otherUserId = chat.participantIds.first(where: { $0 != currentUserId }) ?? ""
+                                            try? await chatRepository.blockUser(currentUserId: currentUserId, blockedUserId: otherUserId)
+                                        }
+                                    } label: {
+                                        Label("Block User", systemImage: "hand.raised.fill")
+                                    }
                                 }
                             }
                         }
                         
-                        // Sent Requests Section
+                        // Sent Requests Section (from friend's changes)
                         if !friendsViewModel.sentRequests.isEmpty {
                             VStack(alignment: .leading, spacing: 12) {
                                 Text("Sent Requests (\(friendsViewModel.sentRequests.count))")
@@ -460,33 +326,178 @@ struct EngageView: View {
                                     )
                                 }
                             }
+                            .padding(.horizontal, 20)
                         }
                         
                         // Bottom Padding
                         Color.clear.frame(height: 100)
                     }
-                    .padding(.top, 16)
                 }
             }
         }
     }
     
-    // MARK: - Search View
-    
-    private var searchView: some View {
-        UserSearchView()
-            .environmentObject(authViewModel)
-    }
-    
-    // MARK: - Helper Views
-    
-    private var filteredChats: [ChatModel] {
-        if searchText.isEmpty {
-            return chatRepository.chats
+    // MARK: - Premium Chat Row
+    struct PremiumChatRow: View {
+        let chat: ChatModel
+        let currentUserId: String
+        
+        @State private var otherUserImageUrl: String?
+        @State private var isLoadingAvatar = true
+        
+        private var otherUserId: String {
+            chat.participantIds.first(where: { $0 != currentUserId }) ?? ""
         }
-        return chatRepository.chats.filter { chat in
+        
+        private var hasUnreadMessages: Bool {
+            return chat.unreadCount > 0
+        }
+        
+        // Gradient ring for unread
+        private var gradientRing: AngularGradient {
+            AngularGradient(gradient: Gradient(colors: [.red, .orange, .pink, .purple, .blue, .red]), center: .center)
+        }
+        
+        var body: some View {
+            HStack(spacing: 16) {
+                // Avatar with Gradient Ring for unread
+                ZStack {
+                    if hasUnreadMessages {
+                        Circle()
+                            .strokeBorder(gradientRing, lineWidth: 3)
+                            .frame(width: 66, height: 66)
+                    }
+                    
+                    if let imageUrl = otherUserImageUrl, let url = URL(string: imageUrl) {
+                        AsyncImage(url: url) { phase in
+                            switch phase {
+                            case .success(let image):
+                                image
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fill)
+                            case .failure, .empty:
+                                avatarPlaceholder
+                            @unknown default:
+                                avatarPlaceholder
+                            }
+                        }
+                        .frame(width: 56, height: 56)
+                        .clipShape(Circle())
+                    } else {
+                        avatarPlaceholder
+                    }
+                }
+                
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(chat.otherParticipantName(currentUserId: currentUserId))
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundStyle(Color.primary)
+                        
+                        Spacer()
+                        
+                        if let time = chat.lastMessageTime {
+                            Text(timeAgo(from: time))
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(hasUnreadMessages ? Color.thriveOrange : Color.secondary)
+                        }
+                    }
+                    
+                    HStack(alignment: .center) {
+                        Text(chat.lastMessage ?? "Start a conversation ✨")
+                            .font(.system(size: 14, weight: hasUnreadMessages ? .semibold : .regular))
+                            .foregroundStyle(hasUnreadMessages ? Color.primary : Color.secondary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        
+                        Spacer(minLength: 8)
+                        
+                        if hasUnreadMessages {
+                            // Unread Indicator (Bubble Style like Chat Detail)
+                            Text("\(chat.unreadCount)")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.green) // iMessage Green
+                                .clipShape(Capsule())
+                        } else {
+                            // Chevron for normal state
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(Color.gray.opacity(0.3))
+                        }
+                    }
+                }
+            }
+            .padding(16)
+            .background(Color.white)
+            .clipShape(RoundedRectangle(cornerRadius: 24))
+            .shadow(color: Color.black.opacity(hasUnreadMessages ? 0.08 : 0.04), radius: 10, x: 0, y: 5)
+            .task {
+                await loadUserImage()
+            }
+        }
+        
+        private var avatarPlaceholder: some View {
+            Circle()
+                .fill(LinearGradient(colors: [.gray.opacity(0.3), .gray.opacity(0.1)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 56, height: 56)
+                .overlay(
+                    Text(chat.otherParticipantName(currentUserId: currentUserId).prefix(1).uppercased())
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(.gray)
+                )
+        }
+        
+        private func loadUserImage() async {
+            guard !otherUserId.isEmpty else { return }
+            
+            do {
+                let db = Firestore.firestore()
+                let doc = try await db.collection("users").document(otherUserId).getDocument()
+                if let imageUrl = doc.data()?["profileImageURL"] as? String {
+                    await MainActor.run {
+                        self.otherUserImageUrl = imageUrl
+                        self.isLoadingAvatar = false
+                    }
+                }
+            } catch {
+                print("Error loading user image: \(error)")
+            }
+        }
+        
+        private func timeAgo(from date: Date) -> String {
+            let diff = Date().timeIntervalSince(date)
+            if diff < 60 { return "now" }
+            else if diff < 3600 { return "\(Int(diff / 60))m" }
+            else if diff < 86400 { return "\(Int(diff / 3600))h" }
+            else if diff < 604800 { return "\(Int(diff / 86400))d" }
+            else { return date.formatted(.dateTime.month(.abbreviated).day()) }
+        }
+    }
+
+    private var filteredChats: [ChatModel] {
+        let currentChats = chatRepository.chats.filter { chat in
+             let isGroup = chat.type == "group"
+             
+             switch personalSubTab {
+             case 0: return true // Show All
+             case 1: return !isGroup // Direct only
+             case 2: return isGroup // Groups only
+             default: return true
+             }
+        }
+
+        if searchText.isEmpty {
+            return currentChats
+        }
+        return currentChats.filter { chat in
             let lastMsg = chat.lastMessage ?? ""
-            return lastMsg.lowercased().contains(searchText.lowercased())
+            // participantNames is now [String], so we just join them directly
+            return lastMsg.lowercased().contains(searchText.lowercased()) ||
+                   chat.participantNames.joined(separator: " ").lowercased().contains(searchText.lowercased()) ||
+                   (chat.groupName ?? "").lowercased().contains(searchText.lowercased())
         }
     }
     

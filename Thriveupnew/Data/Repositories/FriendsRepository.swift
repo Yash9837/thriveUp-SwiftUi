@@ -21,13 +21,13 @@ class FriendsRepository: ObservableObject {
     // MARK: - Friend Requests
     
     /// Send a friend request
-    func sendFriendRequest(from currentUserId: String, currentUserName: String, currentUserImageUrl: String?, currentUserCollegeId: String?, to userId: String) async throws -> String {
+    func sendFriendRequest(from currentUserId: String, currentUserName: String, currentUserImageUrl: String?, currentUserCollegeId: String?, to targetUser: UserModel) async throws -> String {
         print("🔍 Checking for existing friend request...")
         
         // Check if request already exists
         let existing = try await db.collection("friendRequests")
             .whereField("fromUserId", isEqualTo: currentUserId)
-            .whereField("toUserId", isEqualTo: userId)
+            .whereField("toUserId", isEqualTo: targetUser.id)
             .whereField("status", isEqualTo: "pending")
             .getDocuments()
         
@@ -39,20 +39,23 @@ class FriendsRepository: ObservableObject {
         print("🔍 Checking if already friends...")
         
         // Check if already friends
-        let alreadyFriends = try await areFriends(userId1: currentUserId, userId2: userId)
+        let alreadyFriends = try await areFriends(userId1: currentUserId, userId2: targetUser.id)
         if alreadyFriends {
             print("⚠️ Users are already friends")
             throw NSError(domain: "", code: -1, userInfo: [NSLocalizedDescriptionKey: "Already friends"])
         }
         
-        print("📝 Creating friend request document...")
+        print("📝 Creating friend request document with recipient details...")
         
         let request = FriendRequest(
             fromUserId: currentUserId,
             fromUserName: currentUserName,
             fromUserImageUrl: currentUserImageUrl,
             fromUserCollegeId: currentUserCollegeId,
-            toUserId: userId
+            toUserId: targetUser.id,
+            toUserName: targetUser.name,
+            toUserImageUrl: targetUser.profileImageURL,
+            toUserCollegeId: targetUser.college ?? targetUser.collegeId // Try both fields
         )
         
         let docRef = try await db.collection("friendRequests").addDocument(data: request.toFirestore())
@@ -61,7 +64,7 @@ class FriendsRepository: ObservableObject {
         print("🔔 Creating notification...")
         
         // Create notification for recipient
-        try await createFriendRequestNotification(requestId: docRef.documentID, from: currentUserId, to: userId)
+        try await createFriendRequestNotification(requestId: docRef.documentID, from: currentUserId, to: targetUser.id)
         
         print("✅ Notification created successfully")
         

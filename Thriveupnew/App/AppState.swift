@@ -21,7 +21,9 @@ class AppState: ObservableObject {
     @Published var hasCompletedOnboarding = true // Set based on UserDefaults
     @Published var unreadNotificationCount = 0
     @Published var unreadMessageCount = 0
+
     @Published var colorScheme: ColorScheme? = nil
+    @Published var isTabOverlayHidden = false // Controls visibility of custom tab overlay
     
     // MARK: - Private Properties
     

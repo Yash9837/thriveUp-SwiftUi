@@ -22,6 +22,11 @@ struct FriendRequest: Identifiable, Codable, Equatable {
     let fromUserImageUrl: String?
     let fromUserCollegeId: String?
     let toUserId: String
+    // Recipient Details (Added for Sent Request UI)
+    let toUserName: String?
+    let toUserImageUrl: String?
+    let toUserCollegeId: String?
+    
     var status: FriendshipStatus
     let createdAt: Date
     var respondedAt: Date?
@@ -32,6 +37,9 @@ struct FriendRequest: Identifiable, Codable, Equatable {
          fromUserImageUrl: String? = nil,
          fromUserCollegeId: String? = nil,
          toUserId: String,
+         toUserName: String? = nil,
+         toUserImageUrl: String? = nil,
+         toUserCollegeId: String? = nil,
          status: FriendshipStatus = .pending,
          createdAt: Date = Date(),
          respondedAt: Date? = nil) {
@@ -41,6 +49,9 @@ struct FriendRequest: Identifiable, Codable, Equatable {
         self.fromUserImageUrl = fromUserImageUrl
         self.fromUserCollegeId = fromUserCollegeId
         self.toUserId = toUserId
+        self.toUserName = toUserName
+        self.toUserImageUrl = toUserImageUrl
+        self.toUserCollegeId = toUserCollegeId
         self.status = status
         self.createdAt = createdAt
         self.respondedAt = respondedAt
@@ -58,6 +69,9 @@ struct FriendRequest: Identifiable, Codable, Equatable {
             fromUserImageUrl: data["fromUserImageUrl"] as? String,
             fromUserCollegeId: data["fromUserCollegeId"] as? String,
             toUserId: data["toUserId"] as? String ?? "",
+            toUserName: data["toUserName"] as? String,
+            toUserImageUrl: data["toUserImageUrl"] as? String,
+            toUserCollegeId: data["toUserCollegeId"] as? String,
             status: FriendshipStatus(rawValue: statusString) ?? .pending,
             createdAt: (data["createdAt"] as? Timestamp)?.dateValue() ?? Date(),
             respondedAt: (data["respondedAt"] as? Timestamp)?.dateValue()
@@ -79,6 +93,18 @@ struct FriendRequest: Identifiable, Codable, Equatable {
         if let fromUserCollegeId = fromUserCollegeId {
             dict["fromUserCollegeId"] = fromUserCollegeId
         }
+        
+        // Save recipient details if available
+        if let toUserName = toUserName {
+            dict["toUserName"] = toUserName
+        }
+        if let toUserImageUrl = toUserImageUrl {
+            dict["toUserImageUrl"] = toUserImageUrl
+        }
+        if let toUserCollegeId = toUserCollegeId {
+            dict["toUserCollegeId"] = toUserCollegeId
+        }
+        
         if let respondedAt = respondedAt {
             dict["respondedAt"] = Timestamp(date: respondedAt)
         }

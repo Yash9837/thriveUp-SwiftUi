@@ -119,6 +119,24 @@ class ChatViewModel: ObservableObject {
         isLoading = false
     }
     
+    func sendAudio(url: URL) async {
+        isLoading = true
+        do {
+            let audioUrl = try await storageRepository.uploadAudio(url: url, folder: "chat_audio")
+            try await chatRepository.sendMessage(
+                chatId: chatId,
+                senderId: currentUserId,
+                content: "Sent an audio message",
+                type: .audio,
+                mediaUrl: audioUrl
+            )
+        } catch {
+            errorMessage = "Failed to send audio: \(error.localizedDescription)"
+            showError = true
+        }
+        isLoading = false
+    }
+    
     func updateTypingIndicator() {
         guard !currentUserId.isEmpty, !chatId.isEmpty else { return }
         

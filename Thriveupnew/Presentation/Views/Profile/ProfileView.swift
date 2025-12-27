@@ -428,8 +428,39 @@ struct ProfileView: View {
                             .opacity(animateEntry ? 1 : 0)
                         }
                     } else {
-                        // MARK: - 4. Regular User: Interests & Tech Stack
+                        // MARK: - 4. Regular User: College, Interests & Tech Stack
                         VStack(spacing: 16) {
+                            // College/Campus
+                            if let college = authViewModel.currentUser?.college, !college.isEmpty {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    HStack {
+                                        Text("CAMPUS")
+                                            .font(.system(size: 12, weight: .heavy))
+                                            .tracking(1)
+                                            .foregroundStyle(.purple)
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 4)
+                                            .background(Color.purple.opacity(0.1))
+                                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                                        Spacer()
+                                    }
+                                    
+                                    HStack(spacing: 10) {
+                                        Image(systemName: "building.columns.fill")
+                                            .font(.system(size: 20))
+                                            .foregroundStyle(.purple)
+                                        
+                                        Text(college)
+                                            .font(.system(size: 17, weight: .bold))
+                                            .foregroundStyle(.primary)
+                                    }
+                                }
+                                .padding(20)
+                                .background(Color.white)
+                                .clipShape(RoundedRectangle(cornerRadius: 24))
+                                .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 5)
+                            }
+                            
                             if let interests = authViewModel.currentUser?.interests, !interests.isEmpty {
                                 BentoFlowCard(title: "INTERESTS", items: interests, color: .thriveOrange)
                             }

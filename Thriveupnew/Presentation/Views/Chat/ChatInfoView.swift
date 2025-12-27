@@ -68,8 +68,8 @@ struct ChatInfoView: View {
             AppState.shared.isTabOverlayHidden = true
         }
         .onDisappear {
-            // Optional: Re-enable if needed, but usually parent handles it
-            // AppState.shared.isTabOverlayHidden = false 
+            // Restore tab overlay when leaving this view
+            AppState.shared.isTabOverlayHidden = false 
         }
     }
     
@@ -81,11 +81,12 @@ struct ChatInfoView: View {
             let height = 400 + (minY > 0 ? minY : 0) // Stretch logic
             
             ZStack(alignment: .bottom) {
-                // Image Layer
+                // Image Layer (tappable for groups)
                 if viewModel.isGroup {
                     PhotosPicker(selection: $selectedItem, matching: .images) {
                         headerImageView(height: height)
                     }
+                    .buttonStyle(PlainButtonStyle())
                 } else {
                     headerImageView(height: height)
                 }
@@ -94,12 +95,36 @@ struct ChatInfoView: View {
                 LinearGradient(
                     colors: [.black.opacity(0.6), .clear],
                     startPoint: .bottom,
-                    endPoint: .top // Gradient goes up
+                    endPoint: .top
                 )
                 .frame(height: 200)
                 
                 // Name & Info
                 headerInfoOverlay(minY: minY)
+                
+                // Floating Edit Button for Groups
+                if viewModel.isGroup {
+                    VStack {
+                        Spacer()
+                        HStack {
+                            Spacer()
+                            PhotosPicker(selection: $selectedItem, matching: .images) {
+                                ZStack {
+                                    Circle()
+                                        .fill(Color.thriveOrange)
+                                        .frame(width: 48, height: 48)
+                                        .shadow(color: Color.thriveOrange.opacity(0.4), radius: 8, x: 0, y: 4)
+                                    Image(systemName: "pencil")
+                                        .font(.system(size: 18, weight: .bold))
+                                        .foregroundStyle(.white)
+                                }
+                            }
+                            .buttonStyle(ScaleButtonStyle())
+                        }
+                        .padding(.trailing, 20)
+                        .padding(.bottom, 80) // Above the name overlay
+                    }
+                }
             }
             .frame(width: geo.size.width, height: height)
             .offset(y: minY > 0 ? -minY : 0) // Fix top
@@ -335,14 +360,21 @@ struct ChatInfoView: View {
             } placeholder: {
                 Rectangle().fill(Color.gray.opacity(0.3))
             }
+        } else if let localImage = viewModel.chatImage {
+            // Show locally selected image before upload completes
+            Image(uiImage: localImage)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(width: UIScreen.main.bounds.width, height: height)
+                .clipped()
         } else {
             ZStack {
                 Rectangle().fill(Color(uiColor: .systemGray6))
-                Image(systemName: "person.3.fill")
+                Image(systemName: viewModel.isGroup ? "person.3.fill" : "person.fill")
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .frame(width: 120) // Larger placeholder
-                    .foregroundStyle(Color.thriveOrange.opacity(0.3)) // Brand color
+                    .frame(width: 120)
+                    .foregroundStyle(Color.thriveOrange.opacity(0.3))
             }
             .frame(height: height)
         }
@@ -482,8 +514,29 @@ class ChatInfoViewModel: ObservableObject {
         }
     }
     
-    func updateGroupPhoto(_ data: Data) { // Stub
+    func updateGroupPhoto(_ data: Data) {
+        // Show local preview immediately
         self.chatImage = UIImage(data: data)
+        
+        // Upload to Firebase Storage and update Firestore
+        Task {
+            do {
+                let storageRepo = StorageRepository()
+                let imageUrl = try await storageRepo.uploadImage(data: data, folder: "group_images")
+                
+                // Update Firestore with new image URL
+                try await db.collection("chats").document(chat.id).updateData(["groupImageURL": imageUrl])
+                
+                await MainActor.run {
+                    self.chat.groupImageURL = imageUrl
+                    print("✅ Group photo updated successfully")
+                }
+            } catch {
+                print("❌ Failed to update group photo: \(error)")
+                // Revert local preview on failure
+                await MainActor.run { self.chatImage = nil }
+            }
+        }
     }
     
     func toggleMute() {

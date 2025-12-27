@@ -224,8 +224,11 @@ struct ChatDetailView: View {
         }
         .onDisappear {
             viewModel.stopListening()
-            // Show global tab overlay
-            AppState.shared.isTabOverlayHidden = false
+            // Only show tab overlay if we're going BACK, not forward to ChatInfoView
+            // ChatInfoView will handle hiding it and re-showing on its own dismiss
+            if !showChatInfo {
+                AppState.shared.isTabOverlayHidden = false
+            }
         }
         .onChange(of: selectedItem) { newItem in
             handleMediaSelection(newItem)

@@ -121,7 +121,8 @@ struct FriendRequestsView: View {
                                             Task {
                                                 await viewModel.cancelFriendRequest(requestId: request.id, currentUserId: currentUserId)
                                             }
-                                        }
+                                        },
+                                        viewModel: viewModel
                                     )
                                     .padding(.horizontal, 20)
                                 }

@@ -329,8 +329,13 @@ struct RegisteredEventDetailView: View {
     
     // MARK: - Helpers
     
+    private var computedStatus: String {
+        // Strictly use Registration Status from Firebase
+        return registration.status?.lowercased() ?? "pending"
+    }
+
     private var statusColor: Color {
-        switch registration.status?.lowercased() {
+        switch computedStatus {
         case "confirmed", "approved": return .green
         case "pending": return .thriveOrange
         case "rejected", "cancelled": return .red
@@ -339,7 +344,7 @@ struct RegisteredEventDetailView: View {
     }
     
     private var statusIcon: String {
-        switch registration.status?.lowercased() {
+        switch computedStatus {
         case "confirmed", "approved": return "checkmark.seal.fill"
         case "pending": return "clock.fill"
         case "rejected", "cancelled": return "xmark.seal.fill"
@@ -348,7 +353,7 @@ struct RegisteredEventDetailView: View {
     }
     
     private var statusText: String {
-        registration.status ?? "Unknown"
+        computedStatus
     }
     
     private func generateQRCodeImage(from string: String) -> UIImage? {

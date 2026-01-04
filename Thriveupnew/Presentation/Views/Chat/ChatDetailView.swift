@@ -100,7 +100,7 @@ struct ChatDetailView: View {
                         HStack(spacing: 12) {
                             // Avatar
                             if let avatarUrl = displayAvatarUrl, let url = URL(string: avatarUrl) {
-                                AsyncImage(url: url) { image in
+                                CachedAsyncImage(url: url) { image in
                                     image.resizable().aspectRatio(contentMode: .fill)
                                 } placeholder: {
                                     Circle().fill(Color.gray.opacity(0.1))
@@ -504,7 +504,8 @@ struct ChatDetailView: View {
     }
     
     private func loadOtherUserInfo() {
-        if otherUserName != "Unknown" && !otherUserName.isEmpty && otherUserName != "Loading..." { return }
+        // If we have both name and avatar, we can skip fetching
+        if otherUserName != "Unknown" && !otherUserName.isEmpty && otherUserName != "Loading..." && displayAvatarUrl != nil { return }
         
         Task {
             if let doc = try? await Firestore.firestore().collection("users").document(otherUserId).getDocument(),
@@ -567,7 +568,7 @@ struct BasicUserProfileView: View {
                         
                         GeometryReader { geo in
                             if let imageUrl = userImageUrl, let url = URL(string: imageUrl) {
-                                AsyncImage(url: url) { image in
+                                CachedAsyncImage(url: url) { image in
                                     image.resizable()
                                         .aspectRatio(contentMode: .fill)
                                         .frame(width: geo.size.width, height: geo.size.height)

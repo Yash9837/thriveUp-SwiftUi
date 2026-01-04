@@ -369,17 +369,10 @@ struct EngageView: View {
                     }
                     
                     if let imageUrl = otherUserImageUrl, let url = URL(string: imageUrl) {
-                        AsyncImage(url: url) { phase in
-                            switch phase {
-                            case .success(let image):
-                                image
-                                    .resizable()
-                                    .aspectRatio(contentMode: .fill)
-                            case .failure, .empty:
-                                avatarPlaceholder
-                            @unknown default:
-                                avatarPlaceholder
-                            }
+                        CachedAsyncImage(url: url) { image in
+                            image.resizable().aspectRatio(contentMode: .fill)
+                        } placeholder: {
+                            avatarPlaceholder
                         }
                         .frame(width: 56, height: 56)
                         .clipShape(Circle())

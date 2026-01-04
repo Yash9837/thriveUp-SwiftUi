@@ -25,6 +25,10 @@ class AppState: ObservableObject {
     @Published var colorScheme: ColorScheme? = nil
     @Published var isTabOverlayHidden = false // Controls visibility of custom tab overlay
     
+    // MARK: - Navigation State
+    @Published var selectedTab: Int = 0
+    @Published var selectedPeopleSegment: Int = 0
+    
     // MARK: - Private Properties
     
     private var authStateListener: AuthStateDidChangeListenerHandle?

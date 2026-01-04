@@ -135,7 +135,7 @@ struct NewChatView: View {
                                             HStack(spacing: 16) {
                                                 // Avatar
                                                 if let imageUrl = friend.friendImageUrl, let url = URL(string: imageUrl) {
-                                                    AsyncImage(url: url) { image in
+                                                    CachedAsyncImage(url: url) { image in
                                                         image.resizable().aspectRatio(contentMode: .fill)
                                                     } placeholder: {
                                                         Circle().fill(Color.gray.opacity(0.1))

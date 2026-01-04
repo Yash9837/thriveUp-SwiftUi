@@ -422,7 +422,7 @@ struct UserSpotlightCard: View {
         ZStack(alignment: .bottomLeading) {
             // Image
             if let urlString = user.profileImageURL, let url = URL(string: urlString) {
-                AsyncImage(url: url) { image in
+                CachedAsyncImage(url: url) { image in
                     image.resizable().aspectRatio(contentMode: .fill)
                 } placeholder: {
                     Rectangle().fill(Color(.systemGray5))
@@ -485,7 +485,7 @@ struct UserGridCard: View {
         VStack(spacing: 0) {
             // 1. Image
             if let urlString = user.profileImageURL, let url = URL(string: urlString) {
-                AsyncImage(url: url) { image in
+                CachedAsyncImage(url: url) { image in
                     image.resizable().aspectRatio(contentMode: .fill)
                 } placeholder: {
                     Rectangle().fill(Color(.systemGray6))
@@ -556,7 +556,7 @@ struct MyStorySectionView: View {
                 // Base Circle (Profile or Placeholder)
                 Group {
                     if let urlString = currentUser?.profileImageURL, let url = URL(string: urlString) {
-                        AsyncImage(url: url) { image in
+                        CachedAsyncImage(url: url) { image in
                             image.resizable().aspectRatio(contentMode: .fill)
                         } placeholder: {
                             Circle().fill(Color(uiColor: .systemGray6))
@@ -694,7 +694,7 @@ struct StoryGroupItemView: View {
                     .frame(width: 80, height: 80)
                 
                 // User Image
-                AsyncImage(url: imageURL) { image in
+                CachedAsyncImage(url: imageURL) { image in
                     image.resizable().aspectRatio(contentMode: .fill)
                 } placeholder: {
                     Circle().fill(Color(uiColor: .systemGray6))

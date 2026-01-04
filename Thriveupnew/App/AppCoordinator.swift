@@ -93,7 +93,6 @@ struct SplashScreenView: View {
 struct MainTabView: View {
     @EnvironmentObject var authViewModel: AuthViewModel
     @EnvironmentObject var appState: AppState
-    @State private var selectedTab = 0
     
     init() {
         // Configure tab bar appearance for consistent styling
@@ -110,32 +109,32 @@ struct MainTabView: View {
     
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            TabView(selection: $selectedTab) {
+            TabView(selection: $appState.selectedTab) {
                 // Discover (Grid View)
                 EventDiscoveryView()
                     .tabItem {
-                        Label("Discover", systemImage: selectedTab == 0 ? "square.grid.2x2.fill" : "square.grid.2x2")
+                        Label("Discover", systemImage: appState.selectedTab == 0 ? "square.grid.2x2.fill" : "square.grid.2x2")
                     }
                     .tag(0)
                 
                 // Flicked (Swipe View)
                 FlickedView()
                     .tabItem {
-                        Label("Flicked", systemImage: selectedTab == 1 ? "heart.circle.fill" : "heart.circle")
+                        Label("Flicked", systemImage: appState.selectedTab == 1 ? "heart.circle.fill" : "heart.circle")
                     }
                     .tag(1)
                 
                 // Engage (Social & Chat)
                 EngageView()
                     .tabItem {
-                        Label("Engage", systemImage: selectedTab == 2 ? "person.2.fill" : "person.2")
+                        Label("Engage", systemImage: appState.selectedTab == 2 ? "person.2.fill" : "person.2")
                     }
                     .tag(2)
                 
                 // People (Discovery & Friends)
                 PeopleView()
                     .tabItem {
-                        Label("People", systemImage: selectedTab == 3 ? "person.2.circle.fill" : "person.2.circle")
+                        Label("People", systemImage: appState.selectedTab == 3 ? "person.2.circle.fill" : "person.2.circle")
                     }
                     .tag(3)
                 
@@ -152,7 +151,7 @@ struct MainTabView: View {
             // Profile image overlay on tab bar
             if !appState.isTabOverlayHidden {
                 Button {
-                    selectedTab = 4
+                    appState.selectedTab = 4
                 } label: {
                     if let url = authViewModel.currentUser?.profileImageURL,
                        !url.isEmpty {
@@ -173,7 +172,7 @@ struct MainTabView: View {
                 .clipShape(Circle())
                 .overlay(
                     Circle()
-                        .stroke(selectedTab == 4 ? Color.thriveOrange : Color.clear, lineWidth: 2)
+                        .stroke(appState.selectedTab == 4 ? Color.thriveOrange : Color.clear, lineWidth: 2)
                 )
                 .padding(.trailing, 44)
                 .padding(.bottom, 1)

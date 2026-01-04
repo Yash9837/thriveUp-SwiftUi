@@ -9,9 +9,10 @@ import SwiftUI
 
 struct PeopleView: View {
     @EnvironmentObject var authViewModel: AuthViewModel
+    @EnvironmentObject var appState: AppState // Inject AppState
     @StateObject private var friendsViewModel = FriendsViewModel()
     
-    @State private var selectedSegment = 0
+    // selectedSegment is now in AppState
     @State private var searchText = ""
     @Namespace private var animationNamespace
     
@@ -31,13 +32,13 @@ struct PeopleView: View {
                         HStack(spacing: 0) {
                             ForEach(["Explore", "Requests", "Friends"], id: \.self) { tab in
                                 let index = ["Explore", "Requests", "Friends"].firstIndex(of: tab) ?? 0
-                                let isSelected = selectedSegment == index
+                                let isSelected = appState.selectedPeopleSegment == index
                                 
                                 Button {
                                     let generator = UIImpactFeedbackGenerator(style: .light)
                                     generator.impactOccurred()
                                     withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                        selectedSegment = index
+                                        appState.selectedPeopleSegment = index
                                     }
                                 } label: {
                                     Text(tab)
@@ -70,7 +71,7 @@ struct PeopleView: View {
 
                     
                     // MARK: - 3. Content View
-                    TabView(selection: $selectedSegment) {
+                    TabView(selection: $appState.selectedPeopleSegment) {
                         discoverView.tag(0)
                         requestsView.tag(1)
                         friendsView.tag(2)

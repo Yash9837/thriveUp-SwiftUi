@@ -183,7 +183,7 @@ struct FriendRequestRow: View {
                         .frame(width: 56, height: 56)
                     
                     if let urlString = request.fromUserImageUrl, let url = URL(string: urlString) {
-                        AsyncImage(url: url) { image in
+                        CachedAsyncImage(url: url) { image in
                             image.resizable().aspectRatio(contentMode: .fill)
                         } placeholder: {
                             Text(request.fromUserName.prefix(1).uppercased())
@@ -314,7 +314,7 @@ struct SentRequestRow: View {
                 
                 // Show recipient's image if available
                 if let urlString = request.toUserImageUrl, let url = URL(string: urlString) {
-                    AsyncImage(url: url) { image in
+                    CachedAsyncImage(url: url) { image in
                         image.resizable().aspectRatio(contentMode: .fill)
                     } placeholder: {
                         Text((request.toUserName ?? "?").prefix(1).uppercased())

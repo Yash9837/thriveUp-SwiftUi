@@ -269,7 +269,7 @@ struct ChatInfoView: View {
         HStack(spacing: 16) {
             // Avatar
             if let imageUrl = participant.imageUrl, let url = URL(string: imageUrl) {
-                AsyncImage(url: url) { img in
+                CachedAsyncImage(url: url) { img in
                     img.resizable().aspectRatio(contentMode: .fill)
                 } placeholder: {
                     Color.gray.opacity(0.1)
@@ -352,7 +352,7 @@ struct ChatInfoView: View {
     @ViewBuilder
     func headerImageView(height: CGFloat) -> some View {
         if let imageUrl = viewModel.displayImageUrl, let url = URL(string: imageUrl) {
-            AsyncImage(url: url) { image in
+            CachedAsyncImage(url: url) { image in
                 image.resizable()
                     .aspectRatio(contentMode: .fill)
                     .frame(width: UIScreen.main.bounds.width, height: height)
@@ -454,7 +454,7 @@ struct SharedMediaThumbnail: View {
                     .font(.largeTitle)
                     .foregroundStyle(.purple)
             } else if let url = URL(string: item.url) {
-                AsyncImage(url: url) { image in
+                CachedAsyncImage(url: url) { image in
                     image.resizable().aspectRatio(contentMode: .fill)
                 } placeholder: {
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -637,7 +637,7 @@ struct MediaDetailView: View {
             if item.type == .audio {
                 Image(systemName: "music.note").font(.system(size: 80)).foregroundStyle(.white)
             } else if let url = URL(string: item.url) {
-                AsyncImage(url: url) { $0.resizable().aspectRatio(contentMode: .fit) } placeholder: { ProgressView() }
+                CachedAsyncImage(url: url) { $0.resizable().aspectRatio(contentMode: .fit) } placeholder: { ProgressView() }
             }
         }
         .overlay(alignment: .topTrailing) {

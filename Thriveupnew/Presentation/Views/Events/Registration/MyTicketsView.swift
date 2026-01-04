@@ -26,16 +26,23 @@ struct MyTicketsView: View {
         case cancelled = "Cancelled"
     }
     
+    func getStatus(for registration: RegistrationModel) -> String {
+        return registration.status?.lowercased() ?? "pending"
+    }
+
     var filteredRegistrations: [RegistrationModel] {
         switch selectedFilter {
         case .all:
             return registrations
         case .pending:
-            return registrations.filter { $0.status == "pending" }
+            return registrations.filter { getStatus(for: $0) == "pending" }
         case .confirmed:
-            return registrations.filter { $0.status == "confirmed" }
+            return registrations.filter { getStatus(for: $0) == "confirmed" }
         case .cancelled:
-            return registrations.filter { $0.status == "cancelled" || $0.status == "rejected" }
+            return registrations.filter { 
+                let status = getStatus(for: $0)
+                return status == "cancelled" || status == "rejected" 
+            }
         }
     }
     
@@ -178,11 +185,14 @@ struct MyTicketsView: View {
         case .all:
             return registrations.count
         case .confirmed:
-            return registrations.filter { $0.status == "confirmed" }.count
+            return registrations.filter { getStatus(for: $0) == "confirmed" }.count
         case .pending:
-            return registrations.filter { $0.status == "pending" }.count
+            return registrations.filter { getStatus(for: $0) == "pending" }.count
         case .cancelled:
-            return registrations.filter { $0.status == "cancelled" || $0.status == "rejected" }.count
+            return registrations.filter { 
+                let status = getStatus(for: $0)
+                return status == "cancelled" || status == "rejected" 
+            }.count
         }
     }
 }
@@ -193,13 +203,18 @@ struct TicketCard: View {
     let registration: RegistrationModel
     let event: EventModel
     
+    var computedStatus: String {
+        // Strictly use Registration Status from Firebase
+        return registration.status?.lowercased() ?? "pending"
+    }
+    
     var statusColor: Color {
-        switch registration.status ?? "pending" {
+        switch computedStatus {
         case "confirmed":
             return .green
         case "pending":
             return .thriveOrange
-        case "cancelled":
+        case "cancelled", "rejected":
             return .red
         default:
             return .gray
@@ -207,12 +222,12 @@ struct TicketCard: View {
     }
     
     var statusIcon: String {
-        switch registration.status ?? "pending" {
+        switch computedStatus {
         case "confirmed":
             return "checkmark.circle.fill"
         case "pending":
             return "clock.fill"
-        case "cancelled":
+        case "cancelled", "rejected":
             return "xmark.circle.fill"
         default:
             return "questionmark.circle.fill"
@@ -264,7 +279,7 @@ struct TicketCard: View {
                     HStack(spacing: 4) {
                         Image(systemName: statusIcon)
                             .font(.system(size: 10))
-                        Text((registration.status ?? "pending").capitalized)
+                        Text(computedStatus.capitalized)
                             .font(.caption2)
                             .fontWeight(.semibold)
                     }

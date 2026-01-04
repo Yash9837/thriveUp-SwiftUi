@@ -21,7 +21,7 @@ struct MessageBubbleView: View {
             // Incoming: Avatar
             if !isCurrentUser {
                 if let avatarUrl = senderAvatarUrl, let url = URL(string: avatarUrl) {
-                    AsyncImage(url: url) { image in
+                    CachedAsyncImage(url: url) { image in
                         image.resizable()
                             .aspectRatio(contentMode: .fill)
                     } placeholder: {
@@ -103,7 +103,7 @@ struct MessageBubbleView: View {
     private var imageBubble: some View {
         ZStack {
             if let imageUrl = message.mediaUrl {
-                AsyncImage(url: URL(string: imageUrl)) { image in
+                CachedAsyncImage(url: URL(string: imageUrl)) { image in
                     image.resizable()
                         .aspectRatio(contentMode: .fill)
                 } placeholder: {

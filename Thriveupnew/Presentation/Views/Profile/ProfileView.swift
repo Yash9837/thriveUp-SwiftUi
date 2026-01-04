@@ -10,6 +10,8 @@ import PhotosUI
 
 struct ProfileView: View {
     @EnvironmentObject var authViewModel: AuthViewModel
+    @EnvironmentObject var appState: AppState // Inject AppState
+    @StateObject private var friendsViewModel = FriendsViewModel() // For friend count
     @State private var showEditProfile = false
     @State private var showTickets = false
     @State private var showScanner = false
@@ -187,15 +189,25 @@ struct ProfileView: View {
                                     isQuirky: false
                                 )
                                 
-                                BentoStatCard(
-                                    value: "0",
-                                    label: "FRIENDS",
-                                    icon: "person.2.fill",
-                                    bgColor: .blue,
-                                    textColor: .white,
-                                    height: 132,
-                                    isQuirky: false
-                                )
+                                // Friends Stat Card with Navigation
+                                Button {
+                                    // Navigate to People Tab -> Friends Segment
+                                    appState.selectedTab = 3
+                                    appState.selectedPeopleSegment = 2
+                                    let generator = UIImpactFeedbackGenerator(style: .medium)
+                                    generator.impactOccurred()
+                                } label: {
+                                    BentoStatCard(
+                                        value: "\(friendsViewModel.friends.count)",
+                                        label: "FRIENDS",
+                                        icon: "person.2.fill",
+                                        bgColor: .blue,
+                                        textColor: .white,
+                                        height: 132,
+                                        isQuirky: false
+                                    )
+                                }
+                                .buttonStyle(PlainButtonStyle())
                             }
                         }
                         .frame(width: 110)
@@ -495,9 +507,15 @@ struct ProfileView: View {
         }
         .onAppear {
             fetchEventCounts()
+            if let userId = authViewModel.currentUser?.id {
+                friendsViewModel.startListening(userId: userId)
+            }
             withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) {
                 animateEntry = true
             }
+        }
+        .onDisappear {
+            friendsViewModel.stopListening()
         }
         .fullScreenCover(isPresented: $showEditProfile) {
             EditProfileView()

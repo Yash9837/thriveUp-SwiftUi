@@ -192,7 +192,7 @@ struct FriendGridCard: View {
                 // Profile Image
                 Button(action: onProfile) {
                     if let urlString = friendship.friendImageUrl, let url = URL(string: urlString) {
-                        AsyncImage(url: url) { image in
+                        CachedAsyncImage(url: url) { image in
                             image.resizable().aspectRatio(contentMode: .fill)
                         } placeholder: {
                             Rectangle().fill(Color(.systemGray6))

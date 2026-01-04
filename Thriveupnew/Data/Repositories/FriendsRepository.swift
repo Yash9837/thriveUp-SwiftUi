@@ -94,7 +94,11 @@ class FriendsRepository: ObservableObject {
         
         let toUserName = toUserDoc.data()?["name"] as? String ?? ""
         let toUserImageUrl = toUserDoc.data()?["profileImageURL"] as? String
-        let toUserCollegeId = toUserDoc.data()?["collegeId"] as? String
+        // Handle multiple field name variations for collegeId
+        let toUserCollegeId = toUserDoc.data()?["college"] as? String ?? 
+                              toUserDoc.data()?["university"] as? String ?? 
+                              toUserDoc.data()?["college_id"] as? String ?? 
+                              toUserDoc.data()?["collegeId"] as? String
         
         let friendship2 = Friendship(
             userId: request.fromUserId,
@@ -284,13 +288,33 @@ class FriendsRepository: ObservableObject {
     
     /// Search users by college ID
     func searchUsersByCollege(collegeId: String, currentUserId: String, limit: Int = 50) async throws -> [UserModel] {
-        let snapshot = try await db.collection("users")
+        // Try both field name variations for backward compatibility
+        let snapshot1 = try await db.collection("users")
             .whereField("college_id", isEqualTo: collegeId)
             .limit(to: limit)
             .getDocuments()
         
-        return snapshot.documents.compactMap { UserModel.fromFirestore($0) }
-            .filter { $0.id != currentUserId }
+        let snapshot2 = try await db.collection("users")
+            .whereField("collegeId", isEqualTo: collegeId)
+            .limit(to: limit)
+            .getDocuments()
+        
+        // Combine results and remove duplicates
+        var usersDict: [String: UserModel] = [:]
+        
+        for doc in snapshot1.documents {
+            if let user = UserModel.fromFirestore(doc), user.id != currentUserId {
+                usersDict[user.id] = user
+            }
+        }
+        
+        for doc in snapshot2.documents {
+            if let user = UserModel.fromFirestore(doc), user.id != currentUserId {
+                usersDict[user.id] = user
+            }
+        }
+        
+        return Array(usersDict.values.prefix(limit))
     }
     
     /// Get suggested friends (same college, mutual friends, etc.)

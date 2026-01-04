@@ -144,7 +144,7 @@ struct EventModel: Codable, Identifiable, Equatable, Hashable {
             latitude: data["latitude"] as? Double,
             longitude: data["longitude"] as? Double,
             tags: data["tags"] as? [String] ?? [],
-            collegeId: data["college_id"] as? [String] ?? [],
+            collegeId: data["college_id"] as? [String] ?? data["collegeId"] as? [String] ?? [],
             deadlineDate: (data["deadlineDate"] as? Timestamp)?.dateValue(),
             createdAt: (data["createdAt"] as? Timestamp)?.dateValue(),
             updatedAt: (data["updatedAt"] as? Timestamp)?.dateValue(),
@@ -171,7 +171,8 @@ struct EventModel: Codable, Identifiable, Equatable, Hashable {
                 ]
             },
             "tags": tags,
-            "college_id": collegeId
+            "college_id": collegeId,
+            "collegeId": collegeId
         ]
         
         if let userId = userId {
@@ -203,7 +204,7 @@ struct EventModel: Codable, Identifiable, Equatable, Hashable {
         }
         
         return dict
-    }
+    } 
 }
 
 struct Speaker: Codable, Identifiable, Equatable, Hashable {

@@ -4,6 +4,22 @@
 //
 //  Created on 12/11/25.
 //
+//  PRIMARY FIELDS (New Registration Standard):
+//  - phone: Phone number (primary)
+//  - university: University name (primary)
+//  - collegeId: College identifier in camelCase (primary)
+//  - collegeEmail: College email address
+//  - isApproved: User approval status
+//  - isEmailVerified: Email verification status
+//
+//  BACKWARD COMPATIBILITY:
+//  This model handles multiple Firestore field name variations for legacy data:
+//  - phoneNumber: reads from "phone", "ContactDetails", or "phoneNumber"
+//  - college/university: reads from "university" or "college"
+//  - collegeId: reads from "collegeId" (camelCase) or "college_id" (snake_case)
+//
+//  When saving, all variations are written to ensure compatibility across all app versions.
+//
 
 import Foundation
 import FirebaseFirestore
@@ -18,9 +34,14 @@ struct UserModel: Codable, Identifiable, Equatable {
     var interests: [String]
     var userType: String  // "user" or "host"
     var role: String?  // Additional role field from DB
-    var phoneNumber: String?  // Mapped from ContactDetails
-    var college: String?
+    var phoneNumber: String?  // Phone number (mapped from "phone")
+    var college: String?  // Legacy field
+    var university: String?  // Primary university name field
     var collegeId: String?  // Extracted from email domain (e.g., "srmist" from "srmist.edu.in")
+    var collegeEmail: String?  // College email (same as email for registration)
+    var personalEmail: String?  // Personal email address
+    var isApproved: Bool  // Approval status
+    var isEmailVerified: Bool  // Email verification status
     var yearOfStudy: String?
     var course: String?
     var department: String?
@@ -52,9 +73,14 @@ struct UserModel: Codable, Identifiable, Equatable {
         case interests
         case userType
         case role
-        case phoneNumber = "ContactDetails"
+        case phoneNumber = "phone"
         case college
-        case collegeId = "college_id"
+        case university
+        case collegeId
+        case collegeEmail
+        case personalEmail
+        case isApproved
+        case isEmailVerified
         case yearOfStudy
         case course
         case department
@@ -75,7 +101,10 @@ struct UserModel: Codable, Identifiable, Equatable {
     init(id: String, name: String, email: String, profileImageURL: String? = nil,
          bio: String? = nil, techStack: [String] = [], interests: [String] = [],
          userType: String = "user", role: String? = nil, phoneNumber: String? = nil, 
-         college: String? = nil, collegeId: String? = nil, yearOfStudy: String? = nil, course: String? = nil, 
+         college: String? = nil, university: String? = nil, collegeId: String? = nil, 
+         collegeEmail: String? = nil, personalEmail: String? = nil,
+         isApproved: Bool = true, isEmailVerified: Bool = true,
+         yearOfStudy: String? = nil, course: String? = nil, 
          department: String? = nil, specialization: String? = nil, githubUrl: String? = nil, 
          linkedinUrl: String? = nil, poc: String? = nil, description: String? = nil,
          eventGroups: [String] = [], groups: [String] = [], clubName: String? = nil,
@@ -92,7 +121,12 @@ struct UserModel: Codable, Identifiable, Equatable {
         self.role = role
         self.phoneNumber = phoneNumber
         self.college = college
+        self.university = university
         self.collegeId = collegeId
+        self.collegeEmail = collegeEmail
+        self.personalEmail = personalEmail
+        self.isApproved = isApproved
+        self.isEmailVerified = isEmailVerified
         self.yearOfStudy = yearOfStudy
         self.course = course
         self.department = department
@@ -123,7 +157,12 @@ struct UserModel: Codable, Identifiable, Equatable {
         role = try container.decodeIfPresent(String.self, forKey: .role)
         phoneNumber = try container.decodeIfPresent(String.self, forKey: .phoneNumber)
         college = try container.decodeIfPresent(String.self, forKey: .college)
+        university = try container.decodeIfPresent(String.self, forKey: .university)
         collegeId = try container.decodeIfPresent(String.self, forKey: .collegeId)
+        collegeEmail = try container.decodeIfPresent(String.self, forKey: .collegeEmail)
+        personalEmail = try container.decodeIfPresent(String.self, forKey: .personalEmail)
+        isApproved = try container.decodeIfPresent(Bool.self, forKey: .isApproved) ?? true
+        isEmailVerified = try container.decodeIfPresent(Bool.self, forKey: .isEmailVerified) ?? true
         yearOfStudy = try container.decodeIfPresent(String.self, forKey: .yearOfStudy)
         course = try container.decodeIfPresent(String.self, forKey: .course)
         department = try container.decodeIfPresent(String.self, forKey: .department)
@@ -164,15 +203,47 @@ struct UserModel: Codable, Identifiable, Equatable {
             "techStack": techStack,
             "interests": interests,
             "userType": userType,
+            "isApproved": isApproved,
+            "isEmailVerified": isEmailVerified,
             "createdAt": Timestamp(date: createdAt)
         ]
         
         if let profileImageURL = profileImageURL { data["profileImageURL"] = profileImageURL }
         if let bio = bio { data["bio"] = bio }
         if let role = role { data["role"] = role }
-        if let phoneNumber = phoneNumber { data["ContactDetails"] = phoneNumber }
-        if let college = college { data["college"] = college }
-        if let collegeId = collegeId { data["college_id"] = collegeId }
+        
+        // Save phone number with multiple field names for compatibility
+        if let phoneNumber = phoneNumber {
+            data["phone"] = phoneNumber           // Primary field
+            data["ContactDetails"] = phoneNumber  // Legacy field
+            data["phoneNumber"] = phoneNumber     // Alternative field
+        }
+        
+        // Save university/college with multiple field names for compatibility
+        if let university = university {
+            data["university"] = university  // Primary field
+            data["college"] = university     // Legacy field
+        } else if let college = college {
+            data["college"] = college
+            data["university"] = college
+        }
+        
+        // Save collegeId with multiple field names for compatibility
+        if let collegeId = collegeId {
+            data["collegeId"] = collegeId       // Primary field (camelCase)
+            data["college_id"] = collegeId      // Legacy field (snake_case)
+        }
+        
+        // Save collegeEmail
+        if let collegeEmail = collegeEmail {
+            data["collegeEmail"] = collegeEmail
+        }
+        
+        // Save personalEmail
+        if let personalEmail = personalEmail {
+            data["personalEmail"] = personalEmail
+        }
+        
         if let yearOfStudy = yearOfStudy { data["yearOfStudy"] = yearOfStudy }
         if let course = course { data["course"] = course }
         if let department = department { data["department"] = department }
@@ -216,6 +287,16 @@ struct UserModel: Codable, Identifiable, Equatable {
         
         print("✅ UserModel.fromFirestore: name=\(name), email=\(email)")
         
+        // Handle multiple field name variations for backward compatibility
+        let phoneNumber = data["phone"] as? String ?? data["ContactDetails"] as? String ?? data["phoneNumber"] as? String
+        let university = data["university"] as? String ?? data["college"] as? String
+        let college = data["college"] as? String ?? data["university"] as? String
+        let collegeId = data["collegeId"] as? String ?? data["college_id"] as? String
+        let collegeEmail = data["collegeEmail"] as? String ?? email
+        let personalEmail = data["personalEmail"] as? String
+        let isApproved = data["isApproved"] as? Bool ?? true
+        let isEmailVerified = data["isEmailVerified"] as? Bool ?? true
+        
         return UserModel(
             id: document.documentID,
             name: name,
@@ -226,9 +307,14 @@ struct UserModel: Codable, Identifiable, Equatable {
             interests: data["interests"] as? [String] ?? [],
             userType: data["userType"] as? String ?? "user",
             role: data["role"] as? String,
-            phoneNumber: data["ContactDetails"] as? String,
-            college: data["college"] as? String,
-            collegeId: data["college_id"] as? String,
+            phoneNumber: phoneNumber,
+            college: college,
+            university: university,
+            collegeId: collegeId,
+            collegeEmail: collegeEmail,
+            personalEmail: personalEmail,
+            isApproved: isApproved,
+            isEmailVerified: isEmailVerified,
             yearOfStudy: data["yearOfStudy"] as? String,
             course: data["course"] as? String,
             department: data["department"] as? String,

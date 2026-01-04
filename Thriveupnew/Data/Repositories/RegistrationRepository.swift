@@ -53,13 +53,16 @@ class RegistrationRepository: ObservableObject {
             
             if let userData = userData {
                 // Merge registration data with user data
+                // Handle multiple field name variations
+                let phoneNumber = userData["ContactDetails"] as? String ?? userData["phone"] as? String ?? userData["phoneNumber"] as? String
+                
                 let enrichedRegistration = RegistrationModel(
                     id: baseRegistration.id,
                     eventId: baseRegistration.eventId,
                     uid: baseRegistration.uid,
                     name: userData["name"] as? String ?? baseRegistration.name,
                     collegeEmailID: userData["email"] as? String ?? baseRegistration.collegeEmailID,
-                    contactNumber: userData["ContactDetails"] as? String ?? baseRegistration.contactNumber,
+                    contactNumber: phoneNumber ?? baseRegistration.contactNumber,
                     course: baseRegistration.course,
                     department: baseRegistration.department,
                     faNumber: baseRegistration.faNumber,
@@ -112,13 +115,16 @@ class RegistrationRepository: ObservableObject {
             
             if let userData = userDoc.data() {
                 // Merge registration data with user data
+                // Handle multiple field name variations
+                let phoneNumber = userData["ContactDetails"] as? String ?? userData["phone"] as? String ?? userData["phoneNumber"] as? String
+                
                 let enrichedRegistration = RegistrationModel(
                     id: baseRegistration.id,
                     eventId: baseRegistration.eventId,
                     uid: baseRegistration.uid,
                     name: userData["name"] as? String ?? baseRegistration.name,
                     collegeEmailID: userData["email"] as? String ?? baseRegistration.collegeEmailID,
-                    contactNumber: userData["ContactDetails"] as? String ?? baseRegistration.contactNumber,
+                    contactNumber: phoneNumber ?? baseRegistration.contactNumber,
                     course: baseRegistration.course,
                     department: baseRegistration.department,
                     faNumber: baseRegistration.faNumber,
@@ -216,13 +222,16 @@ class RegistrationRepository: ObservableObject {
             let userDoc = try await db.collection("users").document(baseRegistration.uid).getDocument()
             
             if let userData = userDoc.data() {
+                // Handle multiple field name variations
+                let phoneNumber = userData["ContactDetails"] as? String ?? userData["phone"] as? String ?? userData["phoneNumber"] as? String
+                
                 let enrichedRegistration = RegistrationModel(
                     id: baseRegistration.id,
                     eventId: baseRegistration.eventId,
                     uid: baseRegistration.uid,
                     name: userData["name"] as? String ?? baseRegistration.name,
                     collegeEmailID: userData["email"] as? String ?? baseRegistration.collegeEmailID,
-                    contactNumber: userData["ContactDetails"] as? String ?? baseRegistration.contactNumber,
+                    contactNumber: phoneNumber ?? baseRegistration.contactNumber,
                     course: baseRegistration.course,
                     department: baseRegistration.department,
                     faNumber: baseRegistration.faNumber,

@@ -130,7 +130,8 @@ struct SignUpView: View {
                                             email: email, password: password, name: name, phoneNumber: phoneNumber,
                                             college: college, collegeId: collegeId, description: description,
                                             githubUrl: githubUrl, linkedinUrl: linkedinUrl,
-                                            interests: selectedInterests, techStack: techStack, profileImage: imageToUpload
+                                            interests: selectedInterests, techStack: techStack, profileImage: imageToUpload,
+                                            isEmailVerified: isEmailVerified
                                         )
                                     }
                                 }

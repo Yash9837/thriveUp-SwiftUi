@@ -64,7 +64,7 @@ class AuthViewModel: ObservableObject {
                 college: String, collegeId: String,
                 description: String? = nil, githubUrl: String? = nil, linkedinUrl: String? = nil,
                 interests: [String] = [], techStack: [String] = [],
-                profileImage: UIImage? = nil) async throws {
+                profileImage: UIImage? = nil, isEmailVerified: Bool = false) async throws {
         guard !email.isEmpty, !password.isEmpty, !name.isEmpty, !college.isEmpty, !collegeId.isEmpty else {
             throw AuthError.invalidInput
         }
@@ -105,7 +105,11 @@ class AuthViewModel: ObservableObject {
                 role: "user",
                 phoneNumber: phoneNumber,
                 college: college,
+                university: college,  // Set university same as college
                 collegeId: collegeId,
+                collegeEmail: email,  // College email is same as registration email
+                isApproved: true,
+                isEmailVerified: isEmailVerified,  // Set based on OTP verification
                 yearOfStudy: nil,
                 course: nil,
                 department: nil,

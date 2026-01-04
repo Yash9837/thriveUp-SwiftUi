@@ -17,6 +17,7 @@ import FirebaseStorage
 struct CreateEventView: View {
     @EnvironmentObject var authViewModel: AuthViewModel
     @StateObject private var eventRepository = EventRepository()
+    @StateObject private var chatRepository = ChatRepository()
     @Environment(\.dismiss) var dismiss
     
     // Form Inputs
@@ -262,7 +263,7 @@ struct CreateEventView: View {
                     Image(uiImage: image)
                         .resizable()
                         .aspectRatio(contentMode: .fill)
-                        .frame(height: 380)
+                        .frame(width: UIScreen.main.bounds.width - 40, height: 380)
                         .clipped()
                         .overlay(alignment: .bottomTrailing) {
                             Text("CHANGE COVER")
@@ -306,6 +307,8 @@ struct CreateEventView: View {
                     }
                 }
             }
+            .frame(height: 380)
+            .frame(maxWidth: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: 32))
             .shadow(color: Color.black.opacity(0.1), radius: 15, x: 0, y: 8)
         }
@@ -762,6 +765,17 @@ struct CreateEventView: View {
                 
                 let eventId = try await eventRepository.createEvent(event)
                 print("✅ Event created with ID: \(eventId)")
+                
+                // Create associated Group Chat
+                print("💬 Creating event group chat...")
+                try await chatRepository.createGroupChat(
+                    creatorId: userId,
+                    participantIds: [], // Start with just the organizer
+                    groupName: title,
+                    groupImage: imageURL, // Pass event image as group avatar
+                    eventId: eventId
+                )
+                print("✅ Event group chat created")
                 
                 await MainActor.run {
                     isPublishing = false

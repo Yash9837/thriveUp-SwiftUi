@@ -138,8 +138,24 @@ struct ChatDetailView: View {
                 // Messages List
                 messagesScrollView
                 
-                // iMessage-Style Input Bar Container
-                messageInputBar
+                if viewModel.canSendMessage {
+                    // iMessage-Style Input Bar Container
+                    messageInputBar
+                } else {
+                    // Restricted Messaging View
+                    HStack {
+                        Image(systemName: "lock.fill")
+                            .foregroundStyle(.secondary)
+                        Text("Only the organizer can send messages here")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity)
+                    .background(.ultraThinMaterial)
+                    .clipShape(Capsule())
+                    .padding()
+                }
             }
             // Background Image with Transparency
             .background {
@@ -506,6 +522,8 @@ struct ChatDetailView: View {
     private func loadOtherUserInfo() {
         // If we have both name and avatar, we can skip fetching
         if otherUserName != "Unknown" && !otherUserName.isEmpty && otherUserName != "Loading..." && displayAvatarUrl != nil { return }
+        
+        if otherUserId.isEmpty { return } // Guard for group chats
         
         Task {
             if let doc = try? await Firestore.firestore().collection("users").document(otherUserId).getDocument(),

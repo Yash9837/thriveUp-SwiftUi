@@ -119,7 +119,11 @@ struct OrganizerEventsView: View {
             .refreshable { await loadMyEvents() }
             .sheet(isPresented: $showEventInsights) {
                 if let event = selectedEvent {
-                    EventInsightsDetailView(event: event)
+                    OrganizerRegistrationsView(
+                        title: "Event Details",
+                        showStats: true,
+                        singleEventMode: event
+                    )
                 }
             }
         }
@@ -130,12 +134,12 @@ struct OrganizerEventsView: View {
     private var headerSection: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: -4) {
-                Text("MANAGE")
+                Text("ORGANIZER")
                     .font(.system(size: 14, weight: .heavy))
                     .tracking(2)
                     .foregroundStyle(.secondary)
                 
-                Text("Events") // Title Case
+                Text("Dashboard") // Title Case
                     .font(.system(size: 42, weight: .black))
                     .foregroundStyle(Color.primary)
             }

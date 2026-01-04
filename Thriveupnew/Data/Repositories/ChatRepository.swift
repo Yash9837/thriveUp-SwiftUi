@@ -355,7 +355,7 @@ class ChatRepository: ObservableObject {
         return chatId
     }
     
-    func createGroupChat(creatorId: String, participantIds: [String], groupName: String) async throws -> String {
+    func createGroupChat(creatorId: String, participantIds: [String], groupName: String, groupImage: String? = nil, eventId: String? = nil) async throws -> String {
         print("👥 Creating Group Chat: \(groupName)")
         
         // Fetch names
@@ -380,7 +380,9 @@ class ChatRepository: ObservableObject {
             unreadCount: 0,
             type: "group",
             groupName: groupName,
-            groupImageURL: nil // Could upload image separately
+            groupImageURL: groupImage,
+            eventId: eventId,
+            creatorId: creatorId
         )
         
         let chatId = try await createChat(newChat)

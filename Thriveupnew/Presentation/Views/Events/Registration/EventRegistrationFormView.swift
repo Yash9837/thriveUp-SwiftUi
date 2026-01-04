@@ -549,7 +549,7 @@ struct EventRegistrationFormView: View {
                     yearOfStudy: yearOfStudy,
                     qrCode: qrCodeString,
                     timestamp: Date(),
-                    status: "pending",
+                    status: "confirmed",
                     ticketNumber: ticketId,
                     notes: notes.isEmpty ? nil : notes
                 )

@@ -25,7 +25,39 @@ class RegistrationRepository: ObservableObject {
         try await docRef.updateData(["id": docRef.documentID])
         
         print("✅ Registration created with ID: \(docRef.documentID)")
+        
+        // Add user to Event Group Chat
+        Task {
+            try? await addUserToEventGroupChat(eventId: registration.eventId, userId: registration.uid)
+        }
+        
         return docRef.documentID
+    }
+    
+    private func addUserToEventGroupChat(eventId: String, userId: String) async throws {
+        // Find the chat
+        let snapshot = try await db.collection("chats")
+            .whereField("eventId", isEqualTo: eventId)
+            .whereField("type", isEqualTo: "group")
+            .limit(to: 1)
+            .getDocuments()
+            
+        guard let chatDoc = snapshot.documents.first else {
+            print("⚠️ No group chat found for event \(eventId)")
+            return
+        }
+        
+        // Fetch User Name
+        let userDoc = try await db.collection("users").document(userId).getDocument()
+        let userName = userDoc.data()?["name"] as? String ?? "Unknown"
+        
+        // Update Chat
+        // Note: participantNames arrayUnion might duplicate common names, but acceptable for now
+        try await db.collection("chats").document(chatDoc.documentID).updateData([
+            "participants": FieldValue.arrayUnion([userId]),
+            "participantNames": FieldValue.arrayUnion([userName])
+        ])
+        print("✅ Added user \(userId) to event group chat")
     }
     
     func fetchRegistration(registrationId: String) async throws -> RegistrationModel? {

@@ -113,10 +113,14 @@ struct ChatThread: Identifiable, Equatable {
     let type: String // "direct" or "group"
     var groupName: String?
     var groupImageURL: String?
+    var eventId: String? // Linked Event ID
+    var creatorId: String? // New field
+    var onlyOrganizerMessaging: Bool // Feature restricted messaging
     
     init(id: String, participantIds: [String], participantNames: [String],
          lastMessage: String? = nil, lastMessageTime: Date? = nil, unreadCount: Int = 0,
-         type: String = "direct", groupName: String? = nil, groupImageURL: String? = nil) {
+         type: String = "direct", groupName: String? = nil, groupImageURL: String? = nil,
+         eventId: String? = nil, creatorId: String? = nil, onlyOrganizerMessaging: Bool = false) {
         self.id = id
         self.participantIds = participantIds
         self.participantNames = participantNames
@@ -126,6 +130,9 @@ struct ChatThread: Identifiable, Equatable {
         self.type = type
         self.groupName = groupName
         self.groupImageURL = groupImageURL
+        self.eventId = eventId
+        self.creatorId = creatorId
+        self.onlyOrganizerMessaging = onlyOrganizerMessaging
     }
     
     static func fromFirestore(_ document: DocumentSnapshot) -> ChatThread? {
@@ -140,7 +147,10 @@ struct ChatThread: Identifiable, Equatable {
             unreadCount: data["unreadCount"] as? Int ?? 0,
             type: data["type"] as? String ?? "direct",
             groupName: data["groupName"] as? String,
-            groupImageURL: data["groupImageURL"] as? String
+            groupImageURL: data["groupImageURL"] as? String,
+            eventId: data["eventId"] as? String,
+            creatorId: data["creatorId"] as? String,
+            onlyOrganizerMessaging: data["onlyOrganizerMessaging"] as? Bool ?? false
         )
     }
     
@@ -180,7 +190,8 @@ struct ChatThread: Identifiable, Equatable {
             "participants": participantIds,
             "participantNames": participantNames,
             "unreadCount": unreadCount,
-            "type": type
+            "type": type,
+            "onlyOrganizerMessaging": onlyOrganizerMessaging
         ]
         
         if let lastMessage = lastMessage {
@@ -194,6 +205,12 @@ struct ChatThread: Identifiable, Equatable {
         }
         if let groupImageURL = groupImageURL {
             dict["groupImageURL"] = groupImageURL
+        }
+        if let eventId = eventId {
+            dict["eventId"] = eventId
+        }
+        if let creatorId = creatorId {
+            dict["creatorId"] = creatorId
         }
         
         return dict

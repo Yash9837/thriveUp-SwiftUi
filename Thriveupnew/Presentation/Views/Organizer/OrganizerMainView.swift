@@ -14,7 +14,7 @@ struct OrganizerMainView: View {
             TabView(selection: $selectedTab) {
                 OrganizerEventsView()
                     .tabItem {
-                        Label("Events", systemImage: "calendar.circle.fill")
+                        Label("Dashboard", systemImage: "rectangle.3.group.fill")
                     }
                     .tag(0)
                 
@@ -24,28 +24,22 @@ struct OrganizerMainView: View {
                     }
                     .tag(1)
                 
-                OrganizerRegistrationsView()
+                OrganizerChatListView()
                     .tabItem {
-                        Label("People", systemImage: "person.3.fill")
+                        Label("Messages", systemImage: "bubble.left.and.bubble.right.fill")
                     }
                     .tag(2)
-                
-                OrganizerInsightsView()
-                    .tabItem {
-                        Label("Insights", systemImage: "chart.bar.fill")
-                    }
-                    .tag(3)
                 
                 ProfileView()
                     .tabItem {
                         Label(" ", systemImage: "circle")
                     }
-                    .tag(4)
+                    .tag(3)
             }
             
             // Profile image overlay
             Button {
-                selectedTab = 4
+                selectedTab = 3
             } label: {
                 if let url = authViewModel.currentUser?.profileImageURL,
                    !url.isEmpty {
@@ -66,7 +60,7 @@ struct OrganizerMainView: View {
             .clipShape(Circle())
             .overlay(
                 Circle()
-                    .stroke(selectedTab == 4 ? Color.blue : Color.clear, lineWidth: 2)
+                    .stroke(selectedTab == 3 ? Color.blue : Color.clear, lineWidth: 2)
             )
             .padding(.trailing, 40)
             .padding(.bottom, -1)

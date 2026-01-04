@@ -82,7 +82,7 @@ struct ChatInfoView: View {
             
             ZStack(alignment: .bottom) {
                 // Image Layer (tappable for groups)
-                if viewModel.isGroup {
+                if viewModel.isGroup && viewModel.isOrganizer {
                     PhotosPicker(selection: $selectedItem, matching: .images) {
                         headerImageView(height: height)
                     }
@@ -103,7 +103,7 @@ struct ChatInfoView: View {
                 headerInfoOverlay(minY: minY)
                 
                 // Floating Edit Button for Groups
-                if viewModel.isGroup {
+                if viewModel.isGroup && viewModel.isOrganizer {
                     VStack {
                         Spacer()
                         HStack {
@@ -152,7 +152,7 @@ struct ChatInfoView: View {
                     .multilineTextAlignment(.center)
                     .shadow(color: .black.opacity(0.3), radius: 4, x: 0, y: 2)
                     .onTapGesture {
-                        if viewModel.isGroup {
+                        if viewModel.isGroup && viewModel.isOrganizer {
                             editedName = viewModel.displayName
                             isEditing = true
                         }
@@ -192,6 +192,11 @@ struct ChatInfoView: View {
             
             actionsRow
             
+            // Section 1.5: Admin Settings
+            if viewModel.isOrganizer {
+                adminSettingsSection
+            }
+            
             // Section 1: Shared Media (More prominent)
             sharedMediaSection
             
@@ -225,6 +230,34 @@ struct ChatInfoView: View {
             }
         }
         .padding(.horizontal, 20)
+    }
+    
+    private var adminSettingsSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            sectionHeader(title: "Group Settings") { }
+            
+            Toggle(isOn: Binding(
+                get: { viewModel.chat.onlyOrganizerMessaging },
+                set: { _ in viewModel.toggleOrganizerMessagingOnly() }
+            )) {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(Color.purple.opacity(0.1))
+                            .frame(width: 40, height: 40)
+                        Image(systemName: "megaphone.fill")
+                            .foregroundStyle(.purple)
+                    }
+                    Text("Only Organizer Messaging")
+                        .font(.system(size: 16, weight: .semibold))
+                    Spacer()
+                }
+            }
+            .padding(16)
+            .background(Color.white)
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .padding(.horizontal, 20)
+        }
     }
 
     private var sharedMediaSection: some View {
@@ -496,6 +529,11 @@ class ChatInfoViewModel: ObservableObject {
     
     var isGroup: Bool { chat.type == "group" }
     
+    var isOrganizer: Bool {
+        guard isGroup else { return false }
+        return chat.creatorId == currentUserId
+    }
+    
     var displayName: String {
         if isGroup { return chat.groupName ?? "Group" }
         return chat.otherParticipantName(currentUserId: currentUserId)
@@ -541,6 +579,15 @@ class ChatInfoViewModel: ObservableObject {
     
     func toggleMute() {
         isMuted.toggle()
+    }
+    
+    func toggleOrganizerMessagingOnly() {
+        guard isOrganizer else { return }
+        let newValue = !chat.onlyOrganizerMessaging
+        Task {
+            try? await db.collection("chats").document(chat.id).updateData(["onlyOrganizerMessaging": newValue])
+            await MainActor.run { self.chat.onlyOrganizerMessaging = newValue }
+        }
     }
     
     private func fetchChatDetails() {

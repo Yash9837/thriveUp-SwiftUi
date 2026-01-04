@@ -7,6 +7,7 @@
 
 import SwiftUI
 import Combine
+import FirebaseFirestore
 
 @MainActor
 class ChatViewModel: ObservableObject {
@@ -19,6 +20,7 @@ class ChatViewModel: ObservableObject {
     @Published var showError = false
     @Published var isTyping = false
     @Published var otherUserTyping = false
+    @Published var chat: ChatModel? // Chat details
     
     // MARK: - Dependencies
     
@@ -26,12 +28,21 @@ class ChatViewModel: ObservableObject {
     private let storageRepository: StorageRepository
     private var typingCancellable: AnyCancellable?
     private var messagesCancellable: AnyCancellable?
+    private var chatListener: ListenerRegistration?
     
     // MARK: - Chat Properties
     
     let chatId: String
     var currentUserId: String
     let otherUserId: String
+    
+    var canSendMessage: Bool {
+        guard let chat = chat else { return true }
+        if chat.onlyOrganizerMessaging {
+            return chat.creatorId == currentUserId
+        }
+        return true
+    }
     
     // MARK: - Initialization
     
@@ -48,12 +59,14 @@ class ChatViewModel: ObservableObject {
     func startListening() {
         listenToMessages()
         listenToTypingIndicator()
+        listenToChatDetails() // New listener
         markMessagesAsRead()
     }
     
     func stopListening() {
         messagesCancellable?.cancel()
         typingCancellable?.cancel()
+        chatListener?.remove() // Remove chat listener
         stopTypingIndicator()
     }
     
@@ -213,6 +226,20 @@ class ChatViewModel: ObservableObject {
                 print("Failed to listen to typing indicator: \(error)")
             }
         }
+    }
+    
+    private func listenToChatDetails() {
+        chatListener = Firestore.firestore().collection("chats").document(chatId)
+            .addSnapshotListener { [weak self] snapshot, error in
+                guard let self = self else { return }
+                if let snapshot = snapshot, snapshot.exists {
+                    if let chat = ChatModel.fromFirestore(snapshot) {
+                        self.chat = chat
+                    }
+                } else if let error = error {
+                    print("Error listening to chat details: \(error)")
+                }
+            }
     }
     
     private func markMessagesAsRead() {

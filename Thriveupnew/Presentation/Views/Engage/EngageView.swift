@@ -19,6 +19,7 @@ struct EngageView: View {
     @State private var showNewChat = false
     @State private var selectedChatId: String?
     @State private var selectedFriend: Friendship?
+    @State private var selectedChat: ChatModel? // Added: To handle generic chat navigation (Group & Direct)
     @State private var isCleaningDuplicates = false
     @State private var showCleanupAlert = false
     @State private var cleanupMessage = ""
@@ -164,9 +165,7 @@ struct EngageView: View {
                                 chatsView
                                     .transition(.opacity)
                             } else {
-                                // Simple placeholder for Events tab for now
-                                Text("Events Coming Soon")
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                eventsList
                                     .transition(.opacity)
                             }
                         }
@@ -182,6 +181,8 @@ struct EngageView: View {
                         friendsViewModel: friendsViewModel,
                         chatRepository: chatRepository,
                         onChatSelected: { chatId, friend in
+                            // For new chat flow, reset selectedChat (model) as we rely on friend details first
+                            selectedChat = nil 
                             selectedChatId = chatId
                             selectedFriend = friend
                             showChat = true
@@ -190,7 +191,12 @@ struct EngageView: View {
                 }
             }
             .navigationDestination(isPresented: $showChat) {
-                if let chatId = selectedChatId, let friend = selectedFriend {
+                // Priority to selectedChat model (Works for Groups & Existing DMs)
+                if let chat = selectedChat {
+                    chatDetailView(chat: chat)
+                } 
+                // Fallback for New Chat flow (where we might not have a full ChatModel yet, just ID + Friend)
+                else if let chatId = selectedChatId, let friend = selectedFriend {
                     ChatDetailView(
                         chatId: chatId,
                         otherUserId: friend.friendId,
@@ -247,18 +253,9 @@ struct EngageView: View {
                             
                             ForEach(filteredChats) { chat in
                                 Button {
-                                    let currentUserId = authViewModel.currentUser?.id ?? ""
-                                    let otherUserId = chat.participantIds.first(where: { $0 != currentUserId }) ?? ""
-                                    
-                                    selectedFriend = Friendship(
-                                        id: "",
-                                        userId: currentUserId,
-                                        friendId: otherUserId,
-                                        friendName: chat.otherParticipantName(currentUserId: currentUserId),
-                                        friendImageUrl: nil,
-                                        friendCollegeId: nil
-                                    )
-                                    selectedChatId = chat.id
+                                    // Use ChatModel driven navigation
+                                    selectedChat = chat
+                                    selectedFriend = nil // Clear friend to ensure priority logic
                                     showChat = true
                                 } label: {
                                     PremiumChatRow(chat: chat, currentUserId: authViewModel.currentUser?.id ?? "")
@@ -337,6 +334,49 @@ struct EngageView: View {
         }
     }
     
+    // MARK: - Events List View
+    private var eventsList: some View {
+        let eventChats = chatRepository.chats.filter { $0.type == "group" }
+        
+        return ZStack {
+            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+            
+            if eventChats.isEmpty {
+                 VStack(spacing: 16) {
+                     Image(systemName: "person.3.fill")
+                         .font(.system(size: 44))
+                         .foregroundStyle(.gray.opacity(0.3))
+                     Text("No Event Groups")
+                         .font(.headline)
+                         .foregroundStyle(.gray)
+                     Text("Register for events to join their groups!")
+                         .font(.subheadline)
+                         .foregroundStyle(.secondary)
+                 }
+            } else {
+                ScrollView(showsIndicators: false) {
+                     LazyVStack(spacing: 16) {
+                         Color.clear.frame(height: 10)
+                         
+                         ForEach(eventChats) { chat in
+                             Button {
+                                 // Use ChatModel driven navigation for Groups
+                                 selectedChat = chat
+                                 selectedFriend = nil
+                                 showChat = true
+                             } label: {
+                                 PremiumChatRow(chat: chat, currentUserId: authViewModel.currentUser?.id ?? "")
+                             }
+                             .buttonStyle(ScaleButtonStyle())
+                        }
+                        
+                         Color.clear.frame(height: 100)
+                     }
+                }
+            }
+        }
+    }
+    
     // MARK: - Premium Chat Row
     struct PremiumChatRow: View {
         let chat: ChatModel
@@ -383,7 +423,7 @@ struct EngageView: View {
                 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(chat.otherParticipantName(currentUserId: currentUserId))
+                        Text(chat.type == "group" ? (chat.groupName ?? "Group") : chat.otherParticipantName(currentUserId: currentUserId))
                             .font(.system(size: 17, weight: .bold))
                             .foregroundStyle(Color.primary)
                         
@@ -428,7 +468,12 @@ struct EngageView: View {
             .clipShape(RoundedRectangle(cornerRadius: 24))
             .shadow(color: Color.black.opacity(hasUnreadMessages ? 0.08 : 0.04), radius: 10, x: 0, y: 5)
             .task {
-                await loadUserImage()
+                if chat.type == "group" {
+                    self.otherUserImageUrl = chat.groupImageURL
+                    self.isLoadingAvatar = false
+                } else {
+                    await loadUserImage()
+                }
             }
         }
         
@@ -437,9 +482,17 @@ struct EngageView: View {
                 .fill(LinearGradient(colors: [.gray.opacity(0.3), .gray.opacity(0.1)], startPoint: .topLeading, endPoint: .bottomTrailing))
                 .frame(width: 56, height: 56)
                 .overlay(
-                    Text(chat.otherParticipantName(currentUserId: currentUserId).prefix(1).uppercased())
-                        .font(.system(size: 22, weight: .bold))
-                        .foregroundStyle(.gray)
+                    Group {
+                         if chat.type == "group" {
+                             Image(systemName: "person.3.fill")
+                                 .font(.system(size: 22))
+                                 .foregroundStyle(.gray)
+                         } else {
+                             Text(chat.otherParticipantName(currentUserId: currentUserId).prefix(1).uppercased())
+                                 .font(.system(size: 22, weight: .bold))
+                                 .foregroundStyle(.gray)
+                         }
+                    }
                 )
         }
         
@@ -475,35 +528,48 @@ struct EngageView: View {
              let isGroup = chat.type == "group"
              
              switch personalSubTab {
-             case 0: return true // Show All
-             case 1: return !isGroup // Direct only
-             case 2: return isGroup // Groups only
-             default: return true
+             case 0: return !isGroup
+             // ALL in Personal Tab = Direct
+                if chat.eventId != nil { return false }
+                
+                return chat.type != "group"
+                 
+             case 1: return chat.type != "group" // Direct only
+             case 2: return chat.type == "group" && chat.eventId == nil // Non-event groups if any
+             default: return chat.type != "group"
              }
         }
-
+        
         if searchText.isEmpty {
             return currentChats
         }
         return currentChats.filter { chat in
             let lastMsg = chat.lastMessage ?? ""
-            // participantNames is now [String], so we just join them directly
             return lastMsg.lowercased().contains(searchText.lowercased()) ||
-                   chat.participantNames.joined(separator: " ").lowercased().contains(searchText.lowercased()) ||
-                   (chat.groupName ?? "").lowercased().contains(searchText.lowercased())
+                   chat.participantNames.joined(separator: " ").lowercased().contains(searchText.lowercased())
         }
     }
     
     private func chatDetailView(chat: ChatModel) -> some View {
         let currentUserId = authViewModel.currentUser?.id ?? ""
-        let otherUserId = chat.participantIds.first(where: { $0 != currentUserId }) ?? ""
-        
-        return ChatDetailView(
-            chatId: chat.id,
-            otherUserId: otherUserId,
-            otherUserName: chat.otherParticipantName(currentUserId: currentUserId),
-            otherUserAvatarUrl: nil
-        )
+        if chat.type == "group" {
+            // Group Chat Logic
+            return ChatDetailView(
+                chatId: chat.id,
+                otherUserId: "", 
+                otherUserName: chat.groupName ?? "Group Chat",
+                otherUserAvatarUrl: chat.groupImageURL
+            )
+        } else {
+            // Direct Chat Logic
+            let otherUserId = chat.participantIds.first(where: { $0 != currentUserId }) ?? ""
+            return ChatDetailView(
+                chatId: chat.id,
+                otherUserId: otherUserId,
+                otherUserName: chat.otherParticipantName(currentUserId: currentUserId),
+                otherUserAvatarUrl: nil
+            )
+        }
     }
     
     // MARK: - Actions

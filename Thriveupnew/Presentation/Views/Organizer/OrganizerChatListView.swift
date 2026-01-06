@@ -87,6 +87,15 @@ struct OrganizerChatListView: View {
                                 OrganizerChatRow(chat: chat, currentUserId: authViewModel.currentUser?.id ?? "")
                             }
                             .buttonStyle(PlainButtonStyle())
+                            .contextMenu {
+                                Button(role: .destructive) {
+                                    Task {
+                                        await deleteChat(chat)
+                                    }
+                                } label: {
+                                    Label("Delete Chat", systemImage: "trash")
+                                }
+                            }
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                         }
                     }
@@ -136,6 +145,25 @@ struct OrganizerChatListView: View {
                 otherUserName: chat.otherParticipantName(currentUserId: currentUserId),
                 otherUserAvatarUrl: nil
             )
+        }
+    }
+    
+    private func deleteChat(_ chat: ChatModel) async {
+        do {
+            try await chatRepository.deleteChat(chatId: chat.id)
+            // Local update if needed, but repository is ObservableObject so it might auto-update if observed correctly.
+            // But we're observing `chatRepository.chats` which is @Published.
+            // Let's re-fetch to be safe or remove locally.
+            if let index = chatRepository.chats.firstIndex(where: { $0.id == chat.id }) {
+                withAnimation {
+                    chatRepository.chats.remove(at: index)
+                }
+            }
+            // Haptic
+            let generator = UINotificationFeedbackGenerator()
+            generator.notificationOccurred(.success)
+        } catch {
+            print("Error deleting chat: \(error)")
         }
     }
 }

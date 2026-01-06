@@ -62,31 +62,7 @@ struct AppCoordinator: View {
     }
 }
 
-// MARK: - Splash Screen
 
-struct SplashScreenView: View {
-    var body: some View {
-        ZStack {
-            Color.brandPrimary
-                .ignoresSafeArea()
-            
-            VStack(spacing: 20) {
-                Image(systemName: "calendar.badge.checkmark")
-                    .font(.system(size: 100))
-                    .foregroundColor(.white)
-                
-                Text("ThriveUp")
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
-                    .foregroundColor(.white)
-                
-                ProgressView()
-                    .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                    .scaleEffect(1.2)
-            }
-        }
-    }
-}
 
 // MARK: - Main Tab View
 

@@ -120,8 +120,22 @@ struct EventDiscoveryView: View {
                     }
                     
                     // MARK: - Content
-                    if viewModel.isLoading {
+                    if !authViewModel.isAuthenticated {
+                         EventEmptyStateView(
+                            title: "Sign In Required",
+                            message: "Please sign in to discover amazing events happening near you!",
+                            onRefresh: nil
+                        )
+                    } else if viewModel.isLoading {
                         loadingView
+                    } else if viewModel.events.isEmpty {
+                         EventEmptyStateView(
+                            title: "No Events Found",
+                            message: "We couldn't find any events right now.\nPlease check back later!",
+                            onRefresh: {
+                                Task { await viewModel.refreshEvents() }
+                            }
+                        )
                     } else if searchText.isEmpty && selectedCategoryFilter == nil {
                         // MARK: Main Feed
                         ScrollView {

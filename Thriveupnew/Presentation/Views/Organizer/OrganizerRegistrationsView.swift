@@ -55,6 +55,10 @@ struct OrganizerRegistrationsView: View {
     
     // Tab State
     @State private var selectedTab = "People"
+    
+    // Edit State
+    @State private var showEditSheet = false
+    @Environment(\.dismiss) var dismiss // For dismissing single event view
     @Namespace private var namespace
     
     var body: some View {
@@ -176,7 +180,16 @@ struct OrganizerRegistrationsView: View {
                 )
             )
         }
+        .sheet(isPresented: $showEditSheet) {
+            if let event = singleEventMode {
+                CreateEventView(eventToEdit: event)
+            }
+        }
     }
+    
+    // MARK: - Subviews
+    
+    // ... existing body ...
     
     // MARK: - Subviews
     
@@ -216,13 +229,13 @@ struct OrganizerRegistrationsView: View {
                 if let event = singleEventMode {
                     // Single Event Title
                     HStack(spacing: 16) {
-                        // Back Button (Optional, if needed, but standard nav works too. Let's add a clear close/back interaction)
-                        // Actually, standard nav bar is hidden? "NavigationStack" in OrganizerEventsView.
-                        // We are in a SHEET in OrganizerEventsView? No, NavigationDestination?
-                        // "OrganizerEventsView" uses "NavigationStack".
-                        // Wait, check OrganizerEventsView navigation strategy.
-                        // It uses ".sheet(isPresented: $showEventInsights)".
-                        // So we need a Close button.
+                        Button {
+                            dismiss()
+                        } label: {
+                            Image(systemName: "chevron.left.circle.fill")
+                                .font(.system(size: 32))
+                                .foregroundStyle(.white.opacity(0.8))
+                        }
                         
                         VStack(alignment: .leading, spacing: 6) {
                             Text(event.title)
@@ -266,11 +279,25 @@ struct OrganizerRegistrationsView: View {
                         }
                     }
                     
-                    // Close Button (Only in Single Mode - since it is presented as a sheet)
-                    if singleEventMode != nil {
-                        // We need a Dismiss environment
-                        // Assuming Environment(\.dismiss) is available or simple presentationMode
-                        // But I need to add that environment variable.
+                    // Options Button (Single Mode) or Refresh (Normal Mode)
+                    if let event = singleEventMode {
+                        Menu {
+                            Button {
+                                showEditSheet = true
+                            } label: {
+                                Label("Edit Details", systemImage: "pencil")
+                            }
+                            
+                            Button(role: .destructive) {
+                                Task { await deleteCurrentEvent(event) }
+                            } label: {
+                                Label("Delete Event", systemImage: "trash")
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis.circle.fill")
+                                .font(.system(size: 32)) // Match back button size style
+                                .foregroundStyle(.white.opacity(0.8))
+                        }
                     } else {
                          // Refresh Button (Normal Mode)
                         Button {
@@ -295,6 +322,29 @@ struct OrganizerRegistrationsView: View {
             .padding(.bottom, 20)
         }
     }
+    
+    // ... selectorView, statsSection, filterSection, listContent ...
+    
+    // Logic Extension
+    
+    private func deleteCurrentEvent(_ event: EventModel) async {
+        do {
+            // Delete logic using repository
+            try await eventRepository.deleteEvent(eventId: event.eventId)
+            // Haptic
+            let generator = UINotificationFeedbackGenerator()
+            generator.notificationOccurred(.success)
+            // Dismiss View
+            await MainActor.run {
+                dismiss()
+            }
+        } catch {
+            print("Error deleting event: \(error)")
+        }
+    }
+    
+    // ... existing logic ...
+    
     
     private var selectorView: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -485,7 +535,19 @@ struct OrganizerRegistrationsView: View {
     
     private var listContent: some View {
         LazyVStack(spacing: 16) {
-            if filteredRegistrations.isEmpty {
+            if isLoading {
+                VStack(spacing: 16) {
+                    ProgressView()
+                        .scaleEffect(1.2)
+                        .tint(.black)
+                    
+                    Text("Loading registrations...")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.gray)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 60)
+            } else if filteredRegistrations.isEmpty {
                 VStack(spacing: 12) {
                     Image(systemName: "clipboard")
                         .font(.system(size: 44))

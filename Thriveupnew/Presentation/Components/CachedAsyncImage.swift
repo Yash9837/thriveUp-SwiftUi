@@ -19,7 +19,11 @@ struct CachedAsyncImage<Content: View, Placeholder: View>: View {
         if let image = loader.image {
             content(Image(uiImage: image))
         } else {
-            placeholder()
+            ZStack {
+                placeholder()
+                ProgressView()
+                    .tint(.thriveOrange)
+            }
         }
     }
 }

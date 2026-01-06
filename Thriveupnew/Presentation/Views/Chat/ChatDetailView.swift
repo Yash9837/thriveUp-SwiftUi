@@ -295,6 +295,7 @@ struct ChatDetailView: View {
                             message: message,
                             isCurrentUser: message.senderId == authViewModel.currentUser?.id,
                             senderAvatarUrl: displayAvatarUrl,
+                            canDelete: viewModel.isOrganizer, // Pass permission
                             onDelete: { Task { await viewModel.deleteMessage(message) } }
                         )
                         .id(message.id)

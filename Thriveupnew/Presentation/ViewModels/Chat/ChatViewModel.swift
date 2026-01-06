@@ -44,6 +44,11 @@ class ChatViewModel: ObservableObject {
         return true
     }
     
+    var isOrganizer: Bool {
+        guard let chat = chat, chat.type == "group" else { return false }
+        return chat.creatorId == currentUserId
+    }
+    
     // MARK: - Initialization
     
     init(chatId: String, currentUserId: String, otherUserId: String, chatRepository: ChatRepository = ChatRepository(), storageRepository: StorageRepository = StorageRepository()) {

@@ -195,21 +195,21 @@ struct FriendGridCard: View {
                         CachedAsyncImage(url: url) { image in
                             image.resizable().aspectRatio(contentMode: .fill)
                         } placeholder: {
-                            Rectangle().fill(Color(.systemGray6))
+                            Rectangle().fill(Color(uiColor: .systemGray6))
                                 .overlay(
-                                    Text(friendship.friendName.prefix(1).uppercased())
-                                        .font(.system(size: 32, weight: .black))
+                                    Image(systemName: "person.fill")
+                                        .font(.system(size: 80))
                                         .foregroundStyle(Color.thriveOrange.opacity(0.4))
                                 )
                         }
                         .frame(width: cardWidth, height: cardWidth * 1.15)
                         .clipped()
                     } else {
-                        Rectangle().fill(Color(.systemGray6))
+                        Rectangle().fill(Color(uiColor: .systemGray6))
                             .frame(width: cardWidth, height: cardWidth * 1.15)
                             .overlay(
-                                Text(friendship.friendName.prefix(1).uppercased())
-                                    .font(.system(size: 32, weight: .black))
+                                Image(systemName: "person.fill")
+                                    .font(.system(size: 80))
                                     .foregroundStyle(Color.thriveOrange.opacity(0.4))
                             )
                     }

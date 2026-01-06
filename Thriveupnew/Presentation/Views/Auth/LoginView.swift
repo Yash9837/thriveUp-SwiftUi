@@ -90,7 +90,7 @@ struct LoginView: View {
                                     .background(Color(uiColor: .systemGray5)) // Rounded Rectangle Grey Thing
                                     .clipShape(RoundedRectangle(cornerRadius: 8))
                                 
-                                TextField("your@email.com", text: $email)
+                                TextField("Enter your email", text: $email)
                                     .font(.system(size: 18, weight: .semibold))
                                     .textContentType(.emailAddress)
                                     .keyboardType(.emailAddress)
@@ -319,7 +319,7 @@ struct ForgotPasswordView: View {
                             .background(Color(uiColor: .systemGray5))
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                         
-                        TextField("your@email.com", text: $email)
+                        TextField("Enter your email", text: $email)
                             .font(.system(size: 18, weight: .medium))
                             .keyboardType(.emailAddress).autocapitalization(.none)
                             .padding(.leading, 4)

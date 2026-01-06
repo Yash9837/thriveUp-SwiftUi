@@ -11,9 +11,18 @@ struct MessageBubbleView: View {
     let message: ChatMessage
     let isCurrentUser: Bool
     let senderAvatarUrl: String? // Added for incoming messages
+    let canDelete: Bool // New permission flag
     let onDelete: () -> Void
     
     @State private var showDeleteAlert = false
+    
+    init(message: ChatMessage, isCurrentUser: Bool, senderAvatarUrl: String?, canDelete: Bool = false, onDelete: @escaping () -> Void) {
+        self.message = message
+        self.isCurrentUser = isCurrentUser
+        self.senderAvatarUrl = senderAvatarUrl
+        self.canDelete = canDelete // Default handled in call if needed, but struct member init requires it or custom init
+        self.onDelete = onDelete
+    }
     
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
@@ -56,11 +65,11 @@ struct MessageBubbleView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 2)
         .contextMenu {
-            if isCurrentUser {
+            if isCurrentUser || canDelete {
                 Button(role: .destructive) {
                     showDeleteAlert = true
                 } label: {
-                    Label("Unsend", systemImage: "trash")
+                    Label(isCurrentUser ? "Unsend" : "Delete", systemImage: "trash")
                 }
             }
             

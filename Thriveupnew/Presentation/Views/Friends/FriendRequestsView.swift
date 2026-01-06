@@ -186,15 +186,15 @@ struct FriendRequestRow: View {
                         CachedAsyncImage(url: url) { image in
                             image.resizable().aspectRatio(contentMode: .fill)
                         } placeholder: {
-                            Text(request.fromUserName.prefix(1).uppercased())
-                                .font(.system(size: 22, weight: .black))
+                            Image(systemName: "person.fill")
+                                .font(.system(size: 32))
                                 .foregroundStyle(Color.thriveOrange.opacity(0.5))
                         }
                         .frame(width: 56, height: 56)
                         .clipShape(Circle())
                     } else {
-                        Text(request.fromUserName.prefix(1).uppercased())
-                            .font(.system(size: 22, weight: .black))
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 32))
                             .foregroundStyle(Color.thriveOrange.opacity(0.5))
                     }
                 }
@@ -317,15 +317,15 @@ struct SentRequestRow: View {
                     CachedAsyncImage(url: url) { image in
                         image.resizable().aspectRatio(contentMode: .fill)
                     } placeholder: {
-                        Text((request.toUserName ?? "?").prefix(1).uppercased())
-                            .font(.system(size: 22, weight: .black))
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 32))
                             .foregroundStyle(Color.thriveOrange.opacity(0.5))
                     }
                     .frame(width: 56, height: 56)
                     .clipShape(Circle())
                 } else {
-                    Text((request.toUserName ?? "?").prefix(1).uppercased())
-                        .font(.system(size: 22, weight: .black))
+                    Image(systemName: "person.fill")
+                        .font(.system(size: 32))
                         .foregroundStyle(Color.thriveOrange.opacity(0.5))
                 }
             }

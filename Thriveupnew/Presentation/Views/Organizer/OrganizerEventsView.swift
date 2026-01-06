@@ -89,6 +89,15 @@ struct OrganizerEventsView: View {
                                 LazyVStack(spacing: 24) {
                                     ForEach(Array(filteredEvents.enumerated()), id: \.element.id) { index, event in
                                         OrganizerQuirkyCard(event: event)
+                                            .contextMenu {
+                                                Button(role: .destructive) {
+                                                    Task {
+                                                        await deleteEvent(event)
+                                                    }
+                                                } label: {
+                                                    Label("Delete Event", systemImage: "trash")
+                                                }
+                                            }
                                             .onTapGesture {
                                                 let generator = UIImpactFeedbackGenerator(style: .light)
                                                 generator.impactOccurred()
@@ -271,8 +280,22 @@ struct OrganizerEventsView: View {
     }
     
     private func loadMyEvents() async {
-        guard let userId = authViewModel.currentUser?.id else { return }
         isLoading = true
+        defer { isLoading = false }
+        
+        guard let userId = authViewModel.currentUser?.id else {
+            // Wait briefly to see if auth state updates, or just return empty
+            try? await Task.sleep(nanoseconds: 500_000_000)
+             if let delayedUserId = authViewModel.currentUser?.id {
+                 await fetchEvents(userId: delayedUserId)
+             }
+            return
+        }
+        
+        await fetchEvents(userId: userId)
+    }
+    
+    private func fetchEvents(userId: String) async {
         do {
             let fetchedEvents = try await eventRepository.fetchEventsByOrganizer(userId: userId)
             // Sort by latest
@@ -280,10 +303,25 @@ struct OrganizerEventsView: View {
                  if let d1 = $0.createdAt, let d2 = $1.createdAt { return d1 > d2 }
                  return $0.eventId > $1.eventId
             }
-            isLoading = false
         } catch {
             print("Error loading events: \(error.localizedDescription)")
-            isLoading = false
+        }
+    }
+    
+    private func deleteEvent(_ event: EventModel) async {
+        do {
+            try await eventRepository.deleteEvent(eventId: event.eventId)
+            // Remove from local list
+            if let index = myEvents.firstIndex(where: { $0.eventId == event.eventId }) {
+                withAnimation {
+                    myEvents.remove(at: index)
+                }
+            }
+            // Haptic
+            let generator = UINotificationFeedbackGenerator()
+            generator.notificationOccurred(.success)
+        } catch {
+            print("Error deleting event: \(error)")
         }
     }
 }

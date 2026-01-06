@@ -20,6 +20,8 @@ struct CreateEventView: View {
     @StateObject private var chatRepository = ChatRepository()
     @Environment(\.dismiss) var dismiss
     
+    var eventToEdit: EventModel?
+    
     // Form Inputs
     @State private var title = ""
     @State private var description = ""
@@ -127,6 +129,9 @@ struct CreateEventView: View {
             }
         }
         .onAppear {
+            if let event = eventToEdit {
+                populateForm(with: event)
+            }
             withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) {
                 animateEntry = true
             }
@@ -206,7 +211,7 @@ struct CreateEventView: View {
         
         .alert("Success!", isPresented: $showSuccess) {
             Button("Done") { clearForm(); dismiss() }
-        } message: { Text("Your event is live! 🚀") }
+        } message: { Text(eventToEdit != nil ? "Event updated successfully! ✨" : "Your event is live! 🚀") }
         .alert("Error", isPresented: $showError) {} message: { Text(errorMessage) }
     }
     
@@ -215,7 +220,7 @@ struct CreateEventView: View {
     private var headerSection: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: -5) {
-                Text("Craft")
+                Text(eventToEdit != nil ? "Edit" : "Craft")
                     .font(.system(size: 20, weight: .black))
                     .foregroundStyle(.secondary)
                     .tracking(2)
@@ -228,24 +233,34 @@ struct CreateEventView: View {
             }
             Spacer()
             
-            // Red Reset Button
-            Button {
-                let generator = UIImpactFeedbackGenerator(style: .medium)
-                generator.impactOccurred()
-                withAnimation { clearForm() }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "arrow.counterclockwise")
-                        .font(.system(size: 14, weight: .bold))
-                    Text("RESET")
-                        .font(.system(size: 14, weight: .heavy))
+            // Red Reset Button (Hide when editing for safety, or keep but warn. Hiding is safer)
+            if eventToEdit == nil {
+                Button {
+                    let generator = UIImpactFeedbackGenerator(style: .medium)
+                    generator.impactOccurred()
+                    withAnimation { clearForm() }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.system(size: 14, weight: .bold))
+                        Text("RESET")
+                            .font(.system(size: 14, weight: .heavy))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(Color.red)
+                    .clipShape(Capsule())
+                    .shadow(color: .red.opacity(0.4), radius: 8, x: 0, y: 4)
                 }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(Color.red)
-                .clipShape(Capsule())
-                .shadow(color: .red.opacity(0.4), radius: 8, x: 0, y: 4)
+            } else {
+                 Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 32))
+                        .foregroundStyle(.gray.opacity(0.5))
+                }
             }
         }
         .padding(.horizontal, 20)
@@ -275,9 +290,29 @@ struct CreateEventView: View {
                                 .clipShape(Capsule())
                                 .padding(16)
                         }
+                } else if !imageURL.isEmpty, let url = URL(string: imageURL) {
+                     // Show existing image in edit mode
+                     AsyncImage(url: url) { image in
+                        image.resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(width: UIScreen.main.bounds.width - 40, height: 380)
+                            .clipped()
+                    } placeholder: {
+                        ProgressView()
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        Text("CHANGE COVER")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(.black.opacity(0.6))
+                            .clipShape(Capsule())
+                            .padding(16)
+                    }
                 } else {
                     ZStack {
-                        Color(uiColor: .systemGray6)
+                        Color(uiColor: .systemGroupedBackground) // Was systemGray6 but changed for better contrast
                         RoundedRectangle(cornerRadius: 32)
                             .strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [10]))
                             .foregroundStyle(.gray.opacity(0.3))
@@ -664,12 +699,12 @@ struct CreateEventView: View {
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(isPublishing ? "Publishing..." : "Ready?")
+                    Text(isPublishing ? (eventToEdit != nil ? "Updating..." : "Publishing...") : (eventToEdit != nil ? "Ready?" : "Ready?"))
                         .font(.system(size: 14, weight: .heavy))
                         .tracking(1)
                         .foregroundStyle(.white.opacity(0.8))
                     
-                    Text(isPublishing ? "Working magic..." : "Publish Event")
+                    Text(isPublishing ? "Working magic..." : (eventToEdit != nil ? "Update Event" : "Publish Event"))
                         .font(.system(size: 24, weight: .bold))
                         .foregroundStyle(.white)
                 }
@@ -677,7 +712,13 @@ struct CreateEventView: View {
                 if isPublishing {
                     ProgressView().tint(.white).padding(12).background(Color.white.opacity(0.2)).clipShape(Circle())
                 } else {
-                    Image(systemName: "arrow.up.right").font(.system(size: 24, weight: .bold)).foregroundStyle(.white).padding(12).background(Color.white.opacity(0.2)).clipShape(Circle()).rotationEffect(.degrees(isBreathing ? 5 : 0))
+                    Image(systemName: eventToEdit != nil ? "pencil" : "arrow.up.right")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(12)
+                        .background(Color.white.opacity(0.2))
+                        .clipShape(Circle())
+                        .rotationEffect(.degrees(isBreathing ? 5 : 0))
                 }
             }
             .padding(24)
@@ -695,7 +736,7 @@ struct CreateEventView: View {
     // MARK: - LOGIC
     private var isFormValid: Bool {
         !title.isEmpty && !description.isEmpty && !location.isEmpty &&
-        selectedImage != nil && latitude != nil && !selectedCollegeIds.isEmpty
+        (selectedImage != nil || !imageURL.isEmpty) && latitude != nil && !selectedCollegeIds.isEmpty
     }
     
     private func toggleCollege(_ id: String) {
@@ -709,6 +750,30 @@ struct CreateEventView: View {
         }
     }
     
+    private func populateForm(with event: EventModel) {
+        title = event.title
+        description = event.description ?? ""
+        category = event.category
+        location = event.location
+        locationDetails = event.locationDetails
+        latitude = event.latitude
+        longitude = event.longitude
+        imageURL = event.imageName
+        selectedCollegeIds = Set(event.collegeId)
+        selectedTags = Set(event.tags)
+        
+        // Parse dates
+        let dateFormatter = DateFormatter()
+        dateFormatter.dateFormat = "d MMM yyyy"
+        if let d = dateFormatter.date(from: event.date) { date = d }
+        
+        let timeFormatter = DateFormatter()
+        timeFormatter.dateFormat = "HH:mm"
+        if let t = timeFormatter.date(from: event.time) { time = t }
+        
+        speakers = event.speakers.map { SpeakerInput(name: $0.name, imageURL: $0.imageURL) }
+    }
+    
     private func publishEvent() {
         guard let userId = authViewModel.currentUser?.id,
               let organizerName = authViewModel.currentUser?.name else {
@@ -719,6 +784,7 @@ struct CreateEventView: View {
         isPublishing = true
         Task {
             do {
+                // Upload Image only if New Image Selected
                 if let image = selectedImage,
                    let imageData = image.jpegData(compressionQuality: 0.8) {
                     isUploadingImage = true
@@ -737,10 +803,10 @@ struct CreateEventView: View {
                 let speakerModels = speakers.map { Speaker(name: $0.name, imageURL: $0.imageURL) }
                 
                 let event = EventModel(
-                    eventId: UUID().uuidString,
+                    eventId: eventToEdit?.eventId ?? UUID().uuidString, // Keep ID if editing
                     title: title,
                     category: category,
-                    attendanceCount: 0,
+                    attendanceCount: eventToEdit?.attendanceCount ?? 0,
                     organizerName: organizerName,
                     date: dateString,
                     time: timeString,
@@ -756,33 +822,38 @@ struct CreateEventView: View {
                     tags: Array(selectedTags),
                     collegeId: Array(selectedCollegeIds),
                     deadlineDate: deadlineDate,
-                    createdAt: Date(),
+                    createdAt: eventToEdit?.createdAt ?? Date(),
                     updatedAt: Date(),
-                    status: "inprocess"
+                    status: eventToEdit?.status ?? "inprocess"
                 )
                 
-                print("📝 Creating event: \(event.title)")
-                
-                let eventId = try await eventRepository.createEvent(event)
-                print("✅ Event created with ID: \(eventId)")
-                
-                // Create associated Group Chat
-                print("💬 Creating event group chat...")
-                try await chatRepository.createGroupChat(
-                    creatorId: userId,
-                    participantIds: [], // Start with just the organizer
-                    groupName: title,
-                    groupImage: imageURL, // Pass event image as group avatar
-                    eventId: eventId
-                )
-                print("✅ Event group chat created")
+                if eventToEdit != nil {
+                     print("📝 Updating event: \(event.title)")
+                     try await eventRepository.updateEvent(event)
+                     print("✅ Event updated")
+                } else {
+                    print("📝 Creating event: \(event.title)")
+                    let eventId = try await eventRepository.createEvent(event)
+                    print("✅ Event created with ID: \(eventId)")
+                    
+                    // Create associated Group Chat
+                    print("💬 Creating event group chat...")
+                    try await chatRepository.createGroupChat(
+                        creatorId: userId,
+                        participantIds: [], // Start with just the organizer
+                        groupName: title,
+                        groupImage: imageURL, // Pass event image as group avatar
+                        eventId: eventId
+                    )
+                    print("✅ Event group chat created")
+                }
                 
                 await MainActor.run {
                     isPublishing = false
                     showSuccess = true
                 }
             } catch {
-                print("❌ Error creating event: \(error.localizedDescription)")
+                print("❌ Error publishing/updating event: \(error.localizedDescription)")
                 await MainActor.run {
                     isPublishing = false
                     errorMessage = error.localizedDescription

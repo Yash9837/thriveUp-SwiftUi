@@ -430,8 +430,13 @@ struct UserSpotlightCard: View {
                 .frame(width: width, height: width * 1.35)
                 .clipped()
             } else {
-                Rectangle().fill(Color(.systemGray5))
+                Rectangle().fill(Color(uiColor: .systemGray6))
                     .frame(width: width, height: width * 1.35)
+                    .overlay(
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 80))
+                            .foregroundStyle(Color.thriveOrange.opacity(0.5))
+                    )
             }
             
             // Gradient Overlay
@@ -488,15 +493,23 @@ struct UserGridCard: View {
                 CachedAsyncImage(url: url) { image in
                     image.resizable().aspectRatio(contentMode: .fill)
                 } placeholder: {
-                    Rectangle().fill(Color(.systemGray6))
-                        .overlay(Text(user.name.prefix(1)).font(.largeTitle).bold().foregroundStyle(.gray.opacity(0.5)))
+                    Rectangle().fill(Color(uiColor: .systemGray6))
+                        .overlay(
+                            Image(systemName: "person.fill")
+                                .font(.system(size: 60))
+                                .foregroundStyle(Color.thriveOrange.opacity(0.5))
+                        )
                 }
                 .frame(width: width, height: width * 1.15) // Slightly taller
                 .clipped()
             } else {
-                Rectangle().fill(Color(.systemGray6))
+                Rectangle().fill(Color(uiColor: .systemGray6))
                     .frame(width: width, height: width * 1.15)
-                    .overlay(Text(user.name.prefix(1)).font(.largeTitle).bold().foregroundStyle(.gray.opacity(0.5)))
+                    .overlay(
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 60))
+                            .foregroundStyle(Color.thriveOrange.opacity(0.5))
+                    )
             }
             
             // 2. Footer
@@ -561,8 +574,8 @@ struct MyStorySectionView: View {
                         } placeholder: {
                             Circle().fill(Color(uiColor: .systemGray6))
                                 .overlay(
-                                    Text(currentUser?.name.prefix(1).uppercased() ?? "?")
-                                        .font(.system(size: 24, weight: .black))
+                                    Image(systemName: "person.fill")
+                                        .font(.system(size: 38))
                                         .foregroundStyle(Color.thriveOrange.opacity(0.5))
                                 )
                         }
@@ -572,8 +585,8 @@ struct MyStorySectionView: View {
                         Circle().fill(Color(uiColor: .systemGray6))
                             .frame(width: 72, height: 72)
                             .overlay(
-                                Text(currentUser?.name.prefix(1).uppercased() ?? "?")
-                                    .font(.system(size: 24, weight: .black))
+                                Image(systemName: "person.fill")
+                                    .font(.system(size: 38))
                                     .foregroundStyle(Color.thriveOrange.opacity(0.5))
                             )
                     }
@@ -699,8 +712,8 @@ struct StoryGroupItemView: View {
                 } placeholder: {
                     Circle().fill(Color(uiColor: .systemGray6))
                         .overlay(
-                            Text(displayName.prefix(1).uppercased())
-                                .font(.system(size: 22, weight: .black))
+                            Image(systemName: "person.fill")
+                                .font(.system(size: 32))
                                 .foregroundStyle(Color.thriveOrange.opacity(0.5))
                         )
                 }

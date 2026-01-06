@@ -12,12 +12,16 @@ struct AppCoordinator: View {
     @EnvironmentObject var authViewModel: AuthViewModel
     @State private var isCheckingAuth = true
     
+    @AppStorage("hasSeenWelcomeScreens") private var hasSeenWelcomeScreens = false
+    
     var body: some View {
         Group {
             if isCheckingAuth {
                 SplashScreenView()
             } else {
-                if authViewModel.isAuthenticated {
+                if !hasSeenWelcomeScreens {
+                    WelcomeOnboardingView()
+                } else if authViewModel.isAuthenticated {
                     // Check if user needs to complete onboarding
                     if needsOnboarding {
                         OnboardingView()
@@ -40,6 +44,8 @@ struct AppCoordinator: View {
         }
         .id(authViewModel.isAuthenticated ? "authenticated" : "unauthenticated")
         .animation(.easeInOut(duration: 0.3), value: authViewModel.isAuthenticated)
+        // Add animation for onboarding transition
+        .animation(.easeInOut(duration: 0.3), value: hasSeenWelcomeScreens)
         .task {
             await checkAuthState()
         }

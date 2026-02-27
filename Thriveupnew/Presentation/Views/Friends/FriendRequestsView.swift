@@ -21,24 +21,6 @@ struct FriendRequestsView: View {
                 .ignoresSafeArea()
             
             VStack(spacing: 0) {
-                // Custom Header
-                HStack(alignment: .bottom) {
-                    Text("Requests")
-                        .font(.system(size: 34, weight: .black))
-                        .foregroundStyle(Color.primary)
-                    Spacer()
-                    // Notification Bell (Visual Only)
-                    Image(systemName: "bell.fill")
-                        .font(.system(size: 20))
-                        .foregroundStyle(Color.thriveOrange)
-                        .padding(10)
-                        .background(Color.white)
-                        .clipShape(Circle())
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 20)
-                .padding(.bottom, 10)
-                .background(Color(uiColor: .systemGroupedBackground))
                 
                 // Scroll Content
                 ScrollView {

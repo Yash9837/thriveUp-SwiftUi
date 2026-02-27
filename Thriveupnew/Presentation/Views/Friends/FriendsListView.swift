@@ -20,10 +20,16 @@ struct FriendsListView: View {
     @State private var chatId: String?
     
     var filteredFriends: [Friendship] {
-        if searchText.isEmpty {
-            return viewModel.friends
+        let base = searchText.isEmpty
+            ? viewModel.friends
+            : viewModel.friends.filter { $0.friendName.lowercased().contains(searchText.lowercased()) }
+        // Sort: friends with profile images first
+        return base.sorted { a, b in
+            let aHasImage = (a.friendImageUrl != nil && !(a.friendImageUrl?.isEmpty ?? true))
+            let bHasImage = (b.friendImageUrl != nil && !(b.friendImageUrl?.isEmpty ?? true))
+            if aHasImage != bHasImage { return aHasImage }
+            return false
         }
-        return viewModel.friends.filter { $0.friendName.lowercased().contains(searchText.lowercased()) }
     }
     
     var body: some View {
@@ -33,24 +39,6 @@ struct FriendsListView: View {
                 .ignoresSafeArea()
             
             VStack(spacing: 0) {
-                // Fixed Header
-                HStack(alignment: .bottom) {
-                    Text("Friends")
-                        .font(.system(size: 34, weight: .black))
-                        .foregroundStyle(Color.primary)
-                    Spacer()
-                    Text("\(viewModel.friends.count)")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Color.white)
-                        .clipShape(Capsule())
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 20)
-                .padding(.bottom, 10)
-                .background(Color(uiColor: .systemGroupedBackground))
                 
                 if viewModel.friends.isEmpty {
                     Spacer()
@@ -172,7 +160,7 @@ struct FriendsListView: View {
     }
 }
 
-// MARK: - Friend Grid Card (Premium ThriveUp Style)
+// MARK: - Friend Grid Card — Netflix Style
 struct FriendGridCard: View {
     let friendship: Friendship
     let onMessage: () -> Void
@@ -185,111 +173,121 @@ struct FriendGridCard: View {
         (UIScreen.main.bounds.width - 40 - 16) / 2
     }
     
+    /// Show collegeId; truncate long names
+    private var collegeLabel: String {
+        let raw = (friendship.friendCollegeId ?? "").trimmingCharacters(in: .whitespaces)
+        if raw.isEmpty { return "STUDENT" }
+        if raw.count > 14 {
+            // Build an abbreviation from existing uppercase letters, if any
+            let abbr = raw.filter { ch in
+                ch.unicodeScalars.contains { scalar in
+                    CharacterSet.uppercaseLetters.contains(scalar)
+                }
+            }
+            return (abbr.count >= 2 ? String(abbr) : String(raw.prefix(6))).uppercased()
+        }
+        return raw.uppercased()
+    }
+    
     var body: some View {
-        VStack(spacing: 0) {
-            // Image with Gradient Overlay & Actions
-            ZStack(alignment: .bottom) {
-                // Profile Image
-                Button(action: onProfile) {
+        ZStack(alignment: .bottom) {
+            // Full-bleed profile image (tappable for profile)
+            Button(action: onProfile) {
+                ZStack {
                     if let urlString = friendship.friendImageUrl, let url = URL(string: urlString) {
                         CachedAsyncImage(url: url) { image in
                             image.resizable().aspectRatio(contentMode: .fill)
                         } placeholder: {
-                            Rectangle().fill(Color(uiColor: .systemGray6))
+                            Rectangle().fill(Color(uiColor: .systemGray5))
                                 .overlay(
                                     Image(systemName: "person.fill")
-                                        .font(.system(size: 80))
-                                        .foregroundStyle(Color.thriveOrange.opacity(0.4))
+                                        .font(.system(size: 60))
+                                        .foregroundStyle(Color.thriveOrange.opacity(0.35))
                                 )
                         }
-                        .frame(width: cardWidth, height: cardWidth * 1.15)
+                        .frame(width: cardWidth, height: cardWidth * 1.4)
                         .clipped()
                     } else {
-                        Rectangle().fill(Color(uiColor: .systemGray6))
-                            .frame(width: cardWidth, height: cardWidth * 1.15)
+                        Rectangle().fill(Color(uiColor: .systemGray5))
+                            .frame(width: cardWidth, height: cardWidth * 1.4)
                             .overlay(
                                 Image(systemName: "person.fill")
-                                    .font(.system(size: 80))
-                                    .foregroundStyle(Color.thriveOrange.opacity(0.4))
+                                    .font(.system(size: 60))
+                                    .foregroundStyle(Color.thriveOrange.opacity(0.35))
                             )
                     }
                 }
-                .buttonStyle(ScaleButtonStyle())
-                
-                // Gradient overlay for better button visibility
-                LinearGradient(
-                    colors: [.black.opacity(0.5), .clear],
-                    startPoint: .bottom,
-                    endPoint: .center
-                )
-                .frame(height: 80)
-                
-                // Action Buttons Overlay (Bottom Right)
-                HStack(spacing: 10) {
-                    Spacer()
+            }
+            .buttonStyle(ScaleButtonStyle())
+            
+            // Gradient overlay
+            LinearGradient(
+                colors: [.black.opacity(0.85), .black.opacity(0.3), .clear],
+                startPoint: .bottom,
+                endPoint: .top
+            )
+            .frame(height: cardWidth * 0.7)
+            
+            // Bottom content: Labels left, Actions right
+            HStack(alignment: .bottom, spacing: 8) {
+                // Name & College
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(collegeLabel)
+                        .font(.system(size: 9, weight: .heavy))
+                        .tracking(0.8)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.thriveOrange)
+                        .clipShape(Capsule())
                     
-                    // Message Button
+                    Text(friendship.friendName)
+                        .font(.system(size: 15, weight: .black))
+                        .foregroundStyle(.white)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .shadow(color: .black.opacity(0.5), radius: 4, x: 0, y: 2)
+                }
+                
+                Spacer(minLength: 4)
+                
+                // Action buttons
+                VStack(spacing: 8) {
                     Button {
                         let generator = UIImpactFeedbackGenerator(style: .medium)
                         generator.impactOccurred()
                         onMessage()
                     } label: {
                         Image(systemName: "bubble.left.fill")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.system(size: 13, weight: .bold))
                             .foregroundStyle(.white)
-                            .frame(width: 38, height: 38)
+                            .frame(width: 34, height: 34)
                             .background(Color.thriveOrange)
                             .clipShape(Circle())
-                            .shadow(color: Color.thriveOrange.opacity(0.4), radius: 6, y: 3)
+                            .shadow(color: Color.thriveOrange.opacity(0.5), radius: 4, y: 2)
                     }
                     .buttonStyle(ScaleButtonStyle())
                     
-                    // Remove Friend Button
                     Button {
                         showRemoveConfirmation = true
                     } label: {
                         Image(systemName: "person.fill.xmark")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(.white)
-                            .frame(width: 38, height: 38)
-                            .background(Color.red)
+                            .frame(width: 34, height: 34)
+                            .background(Color.red.opacity(0.85))
                             .clipShape(Circle())
-                            .shadow(color: Color.red.opacity(0.4), radius: 6, y: 3)
+                            .shadow(color: Color.red.opacity(0.4), radius: 4, y: 2)
                     }
                     .buttonStyle(ScaleButtonStyle())
                 }
-                .padding(12)
             }
-            
-            // Footer
-            VStack(alignment: .leading, spacing: 6) {
-                Text((friendship.friendCollegeId ?? "STUDENT").uppercased())
-                    .font(.system(size: 9, weight: .heavy))
-                    .foregroundStyle(Color.thriveOrange)
-                    .lineLimit(1)
-                
-                Text(friendship.friendName)
-                    .font(.system(size: 16, weight: .black))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                
-                HStack {
-                    Text("View Profile")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Image(systemName: "arrow.right.circle.fill")
-                        .font(.system(size: 16))
-                        .foregroundStyle(Color.gray.opacity(0.4))
-                }
-                .padding(.top, 2)
-            }
-            .padding(14)
-            .frame(width: cardWidth, alignment: .leading)
-            .background(Color.white)
+            .padding(12)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .shadow(color: Color.black.opacity(0.08), radius: 12, x: 0, y: 6)
+        .frame(width: cardWidth, height: cardWidth * 1.4)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
+        .contentShape(Rectangle())
         .alert("Remove Friend?", isPresented: $showRemoveConfirmation) {
             Button("Cancel", role: .cancel) { }
             Button("Remove", role: .destructive) { onRemove() }
@@ -385,3 +383,4 @@ struct FriendProfileSheetView: View {
     FriendsListView()
         .environmentObject(AuthViewModel())
 }
+

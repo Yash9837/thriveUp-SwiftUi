@@ -26,42 +26,67 @@ struct PeopleView: View {
                 VStack(spacing: 0) {
                     // MARK: - 1. Custom Header & Filter Row
                     VStack(spacing: 16) {
-                        // Header Removed per user request to push segments to top
+                        // Header Title
+                        HStack {
+                            Text("People")
+                                .font(.system(size: 38, weight: .heavy, design: .rounded))
+                                .foregroundStyle(.primary)
+                                .tracking(-1)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.top, 10)
                         
-                        // MARK: - 2. Premium Floating Tab Switcher
-                        HStack(spacing: 0) {
-                            ForEach(["Explore", "Requests", "Friends"], id: \.self) { tab in
+                        // MARK: - 2. Premium Segment Switcher
+                        HStack(spacing: 6) {
+                            ForEach(Array(zip(["Explore", "Requests", "Friends"],
+                                              ["safari.fill", "envelope.badge.fill", "person.2.fill"])),
+                                    id: \.0) { tab, icon in
                                 let index = ["Explore", "Requests", "Friends"].firstIndex(of: tab) ?? 0
                                 let isSelected = appState.selectedPeopleSegment == index
                                 
                                 Button {
                                     let generator = UIImpactFeedbackGenerator(style: .light)
                                     generator.impactOccurred()
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
                                         appState.selectedPeopleSegment = index
                                     }
                                 } label: {
-                                    Text(tab)
-                                        .font(.system(size: 14, weight: .bold))
-                                        .foregroundStyle(isSelected ? .white : .primary.opacity(0.6))
-                                        .frame(height: 38)
-                                        .frame(maxWidth: .infinity)
-                                        .background(
-                                            ZStack {
-                                                if isSelected {
-                                                    Capsule()
-                                                        .fill(Color.black)
-                                                        .matchedGeometryEffect(id: "ActiveTab", in: animationNamespace)
-                                                }
+                                    HStack(spacing: 6) {
+                                        Image(systemName: icon)
+                                            .font(.system(size: 13, weight: .bold))
+                                        Text(tab)
+                                            .font(.system(size: 13, weight: .heavy))
+                                    }
+                                    .foregroundStyle(isSelected ? .white : .primary.opacity(0.5))
+                                    .frame(height: 40)
+                                    .frame(maxWidth: .infinity)
+                                    .background(
+                                        ZStack {
+                                            if isSelected {
+                                                Capsule()
+                                                    .fill(
+                                                        LinearGradient(
+                                                            colors: [Color.thriveOrange, Color.orange],
+                                                            startPoint: .topLeading,
+                                                            endPoint: .bottomTrailing
+                                                        )
+                                                    )
+                                                    .matchedGeometryEffect(id: "ActiveTab", in: animationNamespace)
+                                                    .shadow(color: Color.thriveOrange.opacity(0.4), radius: 8, x: 0, y: 4)
                                             }
-                                        )
+                                        }
+                                    )
                                 }
                                 .buttonStyle(PlainButtonStyle())
                             }
                         }
-                        .padding(4)
-                        .background(Capsule().fill(Color.white))
-                        .shadow(color: Color.black.opacity(0.05), radius: 10, y: 5)
+                        .padding(5)
+                        .background(
+                            Capsule()
+                                .fill(Color.white)
+                                .shadow(color: Color.black.opacity(0.08), radius: 12, x: 0, y: 5)
+                        )
                         .padding(.horizontal, 20)
                     }
                     .padding(.bottom, 10)

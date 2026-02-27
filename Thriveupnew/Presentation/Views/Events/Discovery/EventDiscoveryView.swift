@@ -77,6 +77,14 @@ struct EventDiscoveryView: View {
     var trendingEvents: [EventModel] {
         Array(viewModel.events.prefix(5))
     }
+
+    private var netflixPosterWidth: CGFloat {
+        min(150, max(118, UIScreen.main.bounds.width * 0.34))
+    }
+
+    private var netflixFeaturedWidth: CGFloat {
+        min(210, max(150, UIScreen.main.bounds.width * 0.46))
+    }
     
     var orderedCategories: [String] {
         let order = [
@@ -376,13 +384,13 @@ struct EventDiscoveryView: View {
     private var collapsibleSearchRow: some View {
         Group {
             if !isScrolled || isSearchExpanded {
-                HStack(spacing: 12) {
+                HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.system(size: 18, weight: .bold))
                         .foregroundColor(.thriveOrange)
                     
                     TextField("Search events...", text: $searchText)
-                        .font(.system(size: 16, weight: .medium))
+                        .font(.system(size: 15, weight: .medium))
                     
                     if !searchText.isEmpty {
                         Button { searchText = "" } label: {
@@ -403,9 +411,10 @@ struct EventDiscoveryView: View {
                         }
                     }
                 }
-                .padding(20)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
                 .background(Color.white)
-                .clipShape(RoundedRectangle(cornerRadius: 24))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
                 .shadow(color: Color.black.opacity(0.08), radius: 12, x: 0, y: 6)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
@@ -454,11 +463,11 @@ struct EventDiscoveryView: View {
             }
             
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 20) {
+                HStack(spacing: 12) {
                     ForEach(trendingEvents) { event in
                         DiscoveryFeatureCard(
                             event: event,
-                            width: 300,
+                            width: netflixFeaturedWidth,
                             isBookmarked: viewModel.bookmarkedEventIds.contains(event.eventId)
                         )
                         .onTapGesture {
@@ -494,31 +503,28 @@ struct EventDiscoveryView: View {
                             Text("See All")
                                 .font(.subheadline)
                                 .fontWeight(.bold)
-                                .foregroundStyle(.blue)
+                                .foregroundStyle(.thriveOrange)
                         }
                     }
                     .padding(.horizontal, 20)
                     
-                    let gridEvents = Array(events.prefix(4))
-                    let cardWidth = (UIScreen.main.bounds.width - 40 - 16) / 2
-                    
-                    LazyVGrid(columns: [
-                        GridItem(.flexible(), spacing: 16),
-                        GridItem(.flexible(), spacing: 16)
-                    ], spacing: 16) {
-                        ForEach(gridEvents) { event in
-                            DiscoveryGridCard(
-                                event: event,
-                                width: cardWidth,
-                                isBookmarked: viewModel.bookmarkedEventIds.contains(event.eventId)
-                            )
-                            .onTapGesture {
-                                selectedEvent = event
-                                showEventDetail = true
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 12) {
+                            ForEach(events) { event in
+                                DiscoveryGridCard(
+                                    event: event,
+                                    width: netflixPosterWidth,
+                                    isBookmarked: viewModel.bookmarkedEventIds.contains(event.eventId)
+                                )
+                                .onTapGesture {
+                                    selectedEvent = event
+                                    showEventDetail = true
+                                }
                             }
                         }
+                        .padding(.horizontal, 20)
                     }
-                    .padding(.horizontal, 20)
+                    .scrollTargetBehavior(.viewAligned)
                 }
             }
         }

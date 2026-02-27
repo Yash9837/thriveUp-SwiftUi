@@ -121,62 +121,44 @@ struct NewChatView: View {
                             .padding(.horizontal, 20)
                             .buttonStyle(ScaleButtonStyle())
                             
-                            // MARK: - 4. Friends List
+                            // MARK: - 4. Friends & Search Results
                             VStack(alignment: .leading, spacing: 16) {
-                                Text("SUGGESTED FRIENDS")
+                                Text(searchText.isEmpty ? "SUGGESTED FRIENDS" : "SEARCH RESULTS")
                                     .font(.caption).fontWeight(.black).foregroundStyle(.secondary).tracking(1)
                                     .padding(.horizontal, 24)
+                                    .padding(.top, 12)
                                 
-                                LazyVStack(spacing: 16) {
-                                    ForEach(filteredFriends) { friend in
-                                        Button {
-                                            startChat(with: friend)
-                                        } label: {
-                                            HStack(spacing: 16) {
-                                                // Avatar
-                                                if let imageUrl = friend.friendImageUrl, let url = URL(string: imageUrl) {
-                                                    CachedAsyncImage(url: url) { image in
-                                                        image.resizable().aspectRatio(contentMode: .fill)
-                                                    } placeholder: {
-                                                        Circle().fill(Color.gray.opacity(0.1))
-                                                            .overlay(Image(systemName: "person.fill").foregroundStyle(.gray.opacity(0.5)))
-                                                    }
-                                                    .frame(width: 60, height: 60)
-                                                    .clipShape(Circle())
-                                                } else {
-                                                    Circle().fill(Color.gray.opacity(0.1))
-                                                        .frame(width: 60, height: 60)
-                                                        .overlay(
-                                                            Text(friend.friendName.prefix(1).uppercased())
-                                                                .font(.system(size: 24, weight: .bold))
-                                                                .foregroundStyle(.gray)
-                                                        )
-                                                }
-                                                
-                                                // Info
-                                                VStack(alignment: .leading, spacing: 4) {
-                                                    Text(friend.friendName)
-                                                        .font(.system(size: 18, weight: .bold))
-                                                        .foregroundStyle(.primary)
-                                                    
-                                                    Text("Tap to message")
-                                                        .font(.system(size: 14, weight: .medium))
-                                                        .foregroundStyle(.secondary)
-                                                }
-                                                
-                                                Spacer()
-                                                
-                                                Image(systemName: "bubble.right.fill")
-                                                    .font(.system(size: 20))
-                                                    .foregroundStyle(Color(.systemGray4))
-                                            }
-                                            .padding(16)
-                                            .background(Color.white)
-                                            .clipShape(RoundedRectangle(cornerRadius: 24))
-                                            .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 4)
-                                            .padding(.horizontal, 20)
+                                LazyVStack(spacing: 0) {
+                                    if searchText.isEmpty {
+                                        // Show Friends
+                                        ForEach(friendsViewModel.friends) { friend in
+                                            friendRow(friend: friend)
+                                            Divider().padding(.leading, 80)
                                         }
-                                        .buttonStyle(ScaleButtonStyle())
+                                    } else {
+                                        // Show Search Results (Global + Local Friends Loop logic handled by ViewModel usually, but here we mix)
+                                        // 1. Filtered Friends (Local)
+                                        ForEach(filteredFriends) { friend in
+                                            friendRow(friend: friend)
+                                            Divider().padding(.leading, 80)
+                                        }
+                                        
+                                        // 2. Global Results (Non-friends)
+                                        if !friendsViewModel.searchResults.isEmpty {
+                                            if !filteredFriends.isEmpty {
+                                                Text("Global Search")
+                                                    .font(.caption).foregroundStyle(.secondary)
+                                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                                    .padding(.horizontal, 20)
+                                                    .padding(.vertical, 8)
+                                                    .background(Color(uiColor: .systemGroupedBackground))
+                                            }
+                                            
+                                            ForEach(friendsViewModel.searchResults) { user in
+                                                userRow(user: user)
+                                                Divider().padding(.leading, 80)
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -187,27 +169,34 @@ struct NewChatView: View {
                     }
                 }
             }
-            .navigationBarHidden(true) // Crucial: Hide system navbar
+            .navigationBarHidden(true)
+            .onChange(of: searchText) { newValue in
+                if !newValue.isEmpty {
+                    Task {
+                        // Debounce could be good, but direct call for now
+                        if let currentUserId = chatRepository.currentUserId {
+                            await friendsViewModel.searchUsers(query: newValue, currentUserId: currentUserId)
+                        }
+                    }
+                }
+            }
             .navigationDestination(isPresented: $showNewGroup) {
                 NewGroupView(
                     friendsViewModel: friendsViewModel,
                     chatRepository: chatRepository,
                     onGroupCreated: { chatId in
                         Task {
-                            // Fetch the chat to get the name
                             if let chat = try? await chatRepository.fetchChat(chatId: chatId) {
                                 let groupName = chat.groupName ?? "Group Chat"
                                 await MainActor.run {
-                                    // Construct a 'fake' friend object for the group
                                     let groupAsFriend = Friendship(
                                         id: chatId,
                                         userId: "",
-                                        friendId: "", // Empty for group
+                                        friendId: "",
                                         friendName: groupName,
                                         friendImageUrl: chat.groupImageURL,
                                         friendCollegeId: nil
                                     )
-                                    
                                     onChatSelected(chatId, groupAsFriend)
                                     dismiss()
                                 }
@@ -217,6 +206,115 @@ struct NewChatView: View {
                 )
             }
         }
+    }
+    
+    // MARK: - Subviews
+    
+    private func friendRow(friend: Friendship) -> some View {
+        Button {
+            startChat(with: friend)
+        } label: {
+            HStack(spacing: 16) {
+                // Avatar
+                if let imageUrl = friend.friendImageUrl, let url = URL(string: imageUrl) {
+                    CachedAsyncImage(url: url) { image in
+                        image.resizable().aspectRatio(contentMode: .fill)
+                    } placeholder: {
+                        Circle().fill(Color.gray.opacity(0.1))
+                            .overlay(Image(systemName: "person.fill").foregroundStyle(.gray.opacity(0.5)))
+                    }
+                    .frame(width: 50, height: 50)
+                    .clipShape(Circle())
+                } else {
+                    Circle().fill(Color.gray.opacity(0.1))
+                        .frame(width: 50, height: 50)
+                        .overlay(
+                            Text(friend.friendName.prefix(1).uppercased())
+                                .font(.system(size: 20, weight: .bold))
+                                .foregroundStyle(.gray)
+                        )
+                }
+                
+                // Info
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(friend.friendName)
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(.primary)
+                    
+                    Text("Friend")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+                
+                Spacer()
+                
+                Image(systemName: "bubble.right.fill")
+                    .font(.system(size: 20))
+                    .foregroundStyle(Color.thriveOrange)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PlainButtonStyle())
+    }
+    
+    private func userRow(user: UserModel) -> some View {
+        Button {
+            // Convert to Friendship for chat logic
+            let friendship = Friendship(
+                id: UUID().uuidString,
+                userId: chatRepository.currentUserId ?? "",
+                friendId: user.id,
+                friendName: user.name,
+                friendImageUrl: user.profileImageURL,
+                friendCollegeId: user.collegeId
+            )
+            startChat(with: friendship)
+        } label: {
+            HStack(spacing: 16) {
+                // Avatar
+                if let imageUrl = user.profileImageURL, let url = URL(string: imageUrl) {
+                    CachedAsyncImage(url: url) { image in
+                        image.resizable().aspectRatio(contentMode: .fill)
+                    } placeholder: {
+                        Circle().fill(Color.gray.opacity(0.1))
+                            .overlay(Image(systemName: "person.fill").foregroundStyle(.gray.opacity(0.5)))
+                    }
+                    .frame(width: 50, height: 50)
+                    .clipShape(Circle())
+                } else {
+                    Circle().fill(Color.gray.opacity(0.1))
+                        .frame(width: 50, height: 50)
+                        .overlay(
+                            Text(user.name.prefix(1).uppercased())
+                                .font(.system(size: 20, weight: .bold))
+                                .foregroundStyle(.gray)
+                        )
+                }
+                
+                // Info
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(user.name)
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(.primary)
+                    
+                    Text((user.role ?? "user").capitalized) // Role (e.g., Organizer)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+                
+                Spacer()
+                
+                Image(systemName: "bubble.right.fill")
+                    .font(.system(size: 20))
+                    .foregroundStyle(Color.gray.opacity(0.3))
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PlainButtonStyle())
     }
     
     private var filteredFriends: [Friendship] {

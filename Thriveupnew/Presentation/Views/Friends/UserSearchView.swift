@@ -24,7 +24,7 @@ struct UserSearchView: View {
     
     // Scroll Tracking
     @State private var scrollOffset: CGFloat = 0
-    @State private var isSearchExpanded = false
+    
     
     enum CollegeFilter: String, CaseIterable {
         case myCollege = "My College"
@@ -36,17 +36,23 @@ struct UserSearchView: View {
         scrollOffset < -5
     }
     
-    // Data Filtering
+    // Data Filtering — users with profile images appear first
     var displayedUsers: [UserModel] {
-        let users = viewModel.searchResults
+        var users = viewModel.searchResults
         // If sorting by My College
         if selectedFilter == .myCollege {
             guard let myCollegeId = authViewModel.currentUser?.collegeId?.lowercased(), !myCollegeId.isEmpty else {
                 return []
             }
-            return users.filter { ($0.collegeId?.lowercased() ?? "") == myCollegeId }
+            users = users.filter { ($0.collegeId?.lowercased() ?? "") == myCollegeId }
         }
-        return users
+        // Sort: users with profile images first
+        return users.sorted { a, b in
+            let aHasImage = (a.profileImageURL != nil && !(a.profileImageURL?.isEmpty ?? true))
+            let bHasImage = (b.profileImageURL != nil && !(b.profileImageURL?.isEmpty ?? true))
+            if aHasImage != bHasImage { return aHasImage }
+            return false
+        }
     }
     
     var body: some View {
@@ -57,41 +63,30 @@ struct UserSearchView: View {
                     .ignoresSafeArea()
                 
                 VStack(spacing: 0) {
-                    // MARK: - Header & Search Layer
-                    VStack(spacing: 0) {
-                        header
-                        collapsibleSearchRow
-                    }
-                    .background(Color(uiColor: .systemGroupedBackground))
-                    .zIndex(1)
+                    // MARK: - 1. Always-visible Search Bar
+                    searchBar
+                        .padding(.top, 10)
                     
-                    // MARK: - Content
+                    // MARK: - 2. Filter Pills
+                    filterPills
+                    
+                    // MARK: - 3. Scrollable Content
                     ScrollView {
                         VStack(spacing: 0) {
-                            // Scroll Tracker
-                            GeometryReader { proxy in
-                                Color.clear.preference(
-                                    key: UserDiscoveryScrollOffsetKey.self,
-                                    value: proxy.frame(in: .named("userScroll")).minY
-                                )
+                            // Stories at top of scroll (scrolls off naturally)
+                            if searchText.isEmpty {
+                                storiesSection
+                                    .padding(.bottom, 12)
                             }
-                            .frame(height: 1)
-                            .opacity(0)
                             
                             VStack(spacing: 32) {
-                                // 1. Stories (Friends at Events)
-                                if searchText.isEmpty {
-                                    storiesSection
-                                        .transition(.opacity)
-                                }
-                                
-                                // 2. Spotlight (Global Featured)
+                                // Spotlight (Global Featured)
                                 if searchText.isEmpty && !viewModel.suggestedFriends.isEmpty && selectedFilter == .global {
                                     spotlightSection
                                         .transition(.opacity)
                                 }
                                 
-                                // 3. Directory Grid
+                                // Directory Grid
                                 directorySection
                                 
                                 Color.clear.frame(height: 100)
@@ -153,129 +148,91 @@ struct UserSearchView: View {
         }
     }
     
-    // MARK: - Header Components
+    // MARK: - Search Bar (Always Visible)
     
-    private var header: some View {
-        HStack(alignment: .center, spacing: 16) {
-            // Main Title
-            Text("Explore")
-                .font(.system(size: 34, weight: .black))
-                .foregroundStyle(.primary)
-                .lineLimit(1)
+    private var searchBar: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundColor(.thriveOrange)
             
-            Spacer()
+            TextField("Search people...", text: $searchText)
+                .font(.system(size: 16, weight: .medium))
+                .onChange(of: searchText) { newValue in
+                    if let id = authViewModel.currentUser?.id {
+                        Task { await viewModel.searchUsers(query: newValue, currentUserId: id) }
+                    }
+                }
             
-            // Search Icon Button (Collapsed State)
-            if !isSearchExpanded {
+            if !searchText.isEmpty {
                 Button {
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
-                        isSearchExpanded = true
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                        searchText = ""
                     }
                 } label: {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                        .background(Color.thriveOrange)
-                        .clipShape(Circle())
-                        .shadow(color: Color.thriveOrange.opacity(0.4), radius: 8, x: 0, y: 4)
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 20))
+                        .foregroundStyle(.secondary)
                 }
                 .buttonStyle(ScaleButtonStyle())
             }
         }
+        .padding(16)
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .shadow(color: Color.black.opacity(0.08), radius: 12, x: 0, y: 6)
         .padding(.horizontal, 20)
-        .padding(.top, 10)
-        .padding(.bottom, isSearchExpanded ? 0 : 10)
+        .padding(.bottom, 10)
     }
     
-    private var collapsibleSearchRow: some View {
-        VStack(spacing: 16) {
-            // Expanded Search Bar (Animated)
-            if isSearchExpanded {
-                HStack(spacing: 12) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(.thriveOrange)
-                    
-                    TextField("Search people...", text: $searchText)
-                        .font(.system(size: 16, weight: .medium))
-                        .onChange(of: searchText) { newValue in
-                            if let id = authViewModel.currentUser?.id {
-                                Task { await viewModel.searchUsers(query: newValue, currentUserId: id) }
+    // MARK: - Filter Pills
+    
+    private var filterPills: some View {
+        HStack(spacing: 10) {
+            ForEach(CollegeFilter.allCases, id: \.self) { filter in
+                Button {
+                    let generator = UIImpactFeedbackGenerator(style: .light)
+                    generator.impactOccurred()
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                        selectedFilter = filter
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: filter == .myCollege ? "building.columns.fill" : "globe.americas.fill")
+                            .font(.system(size: 12, weight: .bold))
+                        Text(filter.rawValue)
+                            .font(.system(size: 13, weight: .heavy))
+                    }
+                    .foregroundStyle(selectedFilter == filter ? .white : .primary)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(
+                        Group {
+                            if selectedFilter == filter {
+                                LinearGradient(
+                                    colors: [Color.thriveOrange, Color.orange],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            } else {
+                                Color.white
                             }
                         }
-                    
-                    // Close Button
-                    Button {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                            searchText = ""
-                            isSearchExpanded = false
-                        }
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 20))
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(ScaleButtonStyle())
+                    )
+                    .clipShape(Capsule())
+                    .shadow(
+                        color: selectedFilter == filter ? Color.thriveOrange.opacity(0.4) : Color.black.opacity(0.06),
+                        radius: selectedFilter == filter ? 8 : 4,
+                        x: 0,
+                        y: selectedFilter == filter ? 4 : 2
+                    )
                 }
-                .padding(16)
-                .background(Color.white)
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .shadow(color: Color.black.opacity(0.08), radius: 12, x: 0, y: 6)
-                .padding(.horizontal, 20)
-                .transition(.asymmetric(
-                    insertion: .move(edge: .top).combined(with: .opacity),
-                    removal: .move(edge: .top).combined(with: .opacity)
-                ))
+                .buttonStyle(ScaleButtonStyle())
             }
-            
-            // Premium Filter Pills
-            HStack(spacing: 10) {
-                ForEach(CollegeFilter.allCases, id: \.self) { filter in
-                    Button {
-                        let generator = UIImpactFeedbackGenerator(style: .light)
-                        generator.impactOccurred()
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                            selectedFilter = filter
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: filter == .myCollege ? "building.columns.fill" : "globe.americas.fill")
-                                .font(.system(size: 12, weight: .bold))
-                            Text(filter.rawValue)
-                                .font(.system(size: 13, weight: .heavy))
-                        }
-                        .foregroundStyle(selectedFilter == filter ? .white : .primary)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background(
-                            Group {
-                                if selectedFilter == filter {
-                                    LinearGradient(
-                                        colors: [Color.thriveOrange, Color.orange],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                                } else {
-                                    Color.white
-                                }
-                            }
-                        )
-                        .clipShape(Capsule())
-                        .shadow(
-                            color: selectedFilter == filter ? Color.thriveOrange.opacity(0.4) : Color.black.opacity(0.06),
-                            radius: selectedFilter == filter ? 8 : 4,
-                            x: 0,
-                            y: selectedFilter == filter ? 4 : 2
-                        )
-                    }
-                    .buttonStyle(ScaleButtonStyle())
-                }
-                Spacer()
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 10)
+            Spacer()
         }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 10)
     }
     
     // MARK: - Sections
@@ -339,7 +296,7 @@ struct UserSearchView: View {
                 .padding(.bottom, 8)
             }
         }
-        .padding(.vertical, 16)
+        .padding(.vertical, 8)
         .background(Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 5)
@@ -481,69 +438,82 @@ struct UserSpotlightCard: View {
     }
 }
 
-// 2. User Grid Card (Matches DiscoveryGridCard)
+// 2. User Grid Card — Netflix Style
 struct UserGridCard: View {
     let user: UserModel
     let width: CGFloat
     
+    /// Show collegeId; truncate long names
+    private var collegeLabel: String {
+        let raw = (user.collegeId ?? user.college ?? "").trimmingCharacters(in: .whitespaces)
+        if raw.isEmpty { return "STUDENT" }
+        if raw.count > 14 {
+            // Abbreviate: take uppercase letters or first 6 chars
+            let abbr = raw.filter { String($0) == String($0).uppercased() && String($0) != String($0).lowercased() }
+            return (abbr.count >= 2 ? abbr : String(raw.prefix(6))).uppercased()
+        }
+        return raw.uppercased()
+    }
+    
     var body: some View {
-        VStack(spacing: 0) {
-            // 1. Image
+        ZStack(alignment: .bottomLeading) {
+            // Full-bleed image
             if let urlString = user.profileImageURL, let url = URL(string: urlString) {
                 CachedAsyncImage(url: url) { image in
                     image.resizable().aspectRatio(contentMode: .fill)
                 } placeholder: {
-                    Rectangle().fill(Color(uiColor: .systemGray6))
+                    Rectangle().fill(Color(uiColor: .systemGray5))
                         .overlay(
                             Image(systemName: "person.fill")
                                 .font(.system(size: 60))
-                                .foregroundStyle(Color.thriveOrange.opacity(0.5))
+                                .foregroundStyle(Color.thriveOrange.opacity(0.35))
                         )
                 }
-                .frame(width: width, height: width * 1.15) // Slightly taller
+                .frame(width: width, height: width * 1.4)
                 .clipped()
             } else {
-                Rectangle().fill(Color(uiColor: .systemGray6))
-                    .frame(width: width, height: width * 1.15)
+                Rectangle().fill(Color(uiColor: .systemGray5))
+                    .frame(width: width, height: width * 1.4)
                     .overlay(
                         Image(systemName: "person.fill")
                             .font(.system(size: 60))
-                            .foregroundStyle(Color.thriveOrange.opacity(0.5))
+                            .foregroundStyle(Color.thriveOrange.opacity(0.35))
                     )
             }
             
-            // 2. Footer
+            // Gradient overlay
+            LinearGradient(
+                colors: [.black.opacity(0.85), .black.opacity(0.3), .clear],
+                startPoint: .bottom,
+                endPoint: .top
+            )
+            .frame(height: width * 0.7)
+            
+            // Labels
             VStack(alignment: .leading, spacing: 6) {
-                Text((user.collegeId ?? "STUDENT").uppercased())
+                // College badge
+                Text(collegeLabel)
                     .font(.system(size: 9, weight: .heavy))
-                    .foregroundStyle(Color.thriveOrange)
-                    .lineLimit(1)
+                    .tracking(0.8)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.thriveOrange)
+                    .clipShape(Capsule())
                 
+                // Name
                 Text(user.name)
                     .font(.system(size: 16, weight: .black))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.white)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                
-                HStack {
-                    Text("View Profile")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Image(systemName: "arrow.right.circle.fill")
-                        .font(.system(size: 16))
-                        .foregroundStyle(Color.gray.opacity(0.4))
-                }
-                .padding(.top, 4)
+                    .shadow(color: .black.opacity(0.5), radius: 4, x: 0, y: 2)
             }
-            .padding(16)
-            .frame(width: width, alignment: .leading)
-            .background(Color.white)
+            .padding(14)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .shadow(color: Color.black.opacity(0.06), radius: 10, x: 0, y: 4)
-        // Bouncy interaction
+        .frame(width: width, height: width * 1.4)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
         .contentShape(Rectangle())
     }
 }

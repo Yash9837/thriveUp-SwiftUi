@@ -133,9 +133,6 @@ struct BentoEventCard: View {
         }
         .frame(width: width, height: cardHeight)
         .clipShape(RoundedRectangle(cornerRadius: 32)) // ProfileView uses 32
-        // ProfileView Shadow: color: Color.black.opacity(0.05), radius: 15, x: 0, y: 8
-        // We might want slightly stronger for photos:
-        .shadow(color: Color.black.opacity(0.1), radius: 15, x: 0, y: 8)
     }
 }
 
@@ -219,66 +216,53 @@ struct DiscoveryFeatureCard: View {
     let isBookmarked: Bool
     
     var body: some View {
+        let isCompact = width < 200
+        let cardHeight = width * 1.5
+
         ZStack(alignment: .bottomLeading) {
-            // 1. High-Fidelity Image
             CachedAsyncImage(url: URL(string: event.imageName)) { image in
                 image
                     .resizable()
                     .aspectRatio(contentMode: .fill)
-                    .frame(width: width, height: width * 1.35)
+                    .frame(width: width, height: cardHeight)
                     .clipped()
             } placeholder: {
                 Rectangle()
                     .fill(Color(.systemGray5))
-                    .overlay(Image(systemName: "photo").font(.largeTitle).foregroundColor(.gray))
             }
-            .frame(width: width, height: width * 1.35)
+            .frame(width: width, height: cardHeight)
             
-            // 2. Smooth Gradient Overlay
             LinearGradient(
-                colors: [.black.opacity(0.8), .black.opacity(0.4), .transparent],
-                startPoint: .bottom,
-                endPoint: .center
+                colors: [.clear, .black.opacity(0.9)],
+                startPoint: .center,
+                endPoint: .bottom
             )
-            .frame(height: 180)
             
-            // 3. Content
-            VStack(alignment: .leading, spacing: 8) {
-                // Category Capsule (Clean, Professional, Vivid)
+            VStack(alignment: .leading, spacing: isCompact ? 4 : 6) {
                 Text(event.category.uppercased())
-                    .font(.system(size: 11, weight: .heavy))
+                    .font(.system(size: isCompact ? 9 : 10, weight: .bold))
                     .tracking(1)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color.thriveOrange) // Brand Accent
-                    .clipShape(Capsule()) // Clean Capsule
-                    .shadow(color: .thriveOrange.opacity(0.4), radius: 5, x: 0, y: 2) // "Lively" Glow
+                    .foregroundStyle(.white.opacity(0.75))
                 
                 Text(event.title)
-                    .font(.system(size: 26, weight: .black))
+                    .font(.system(size: isCompact ? 16 : 22, weight: .black))
                     .foregroundStyle(.white)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                    .shadow(color: .black.opacity(0.3), radius: 4, x: 0, y: 2)
                 
-                HStack(spacing: 6) {
-                    Image(systemName: "mappin.and.ellipse")
-                        .foregroundStyle(.white)
-                    Text(event.location)
-                        .foregroundStyle(.white.opacity(0.95))
-                }
-                .font(.system(size: 14, weight: .bold))
+                Text("\(event.date)  •  \(event.location)")
+                    .font(.system(size: isCompact ? 10 : 12, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.78))
+                    .lineLimit(1)
             }
-            .padding(24)
-            .padding(.bottom, 6)
-            
-            // 4. Bookmark Action (Hidden as requested)
-            // Removed to clean up UI
+            .padding(isCompact ? 12 : 18)
         }
-        .frame(width: width, height: width * 1.35)
-        .clipShape(RoundedRectangle(cornerRadius: 32)) // Premium Corner Radius
-        .shadow(color: Color.black.opacity(0.12), radius: 20, x: 0, y: 10) // Soft, Premium Shadow
+        .frame(width: width, height: cardHeight)
+        .clipShape(RoundedRectangle(cornerRadius: isCompact ? 10 : 14))
+        .overlay(
+            RoundedRectangle(cornerRadius: isCompact ? 10 : 14)
+                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+        )
     }
 }
 
@@ -290,51 +274,45 @@ struct DiscoveryGridCard: View {
     let isBookmarked: Bool
     
     var body: some View {
-        VStack(spacing: 0) {
-            // 1. Image
+        ZStack(alignment: .bottomLeading) {
             CachedAsyncImage(url: URL(string: event.imageName)) { image in
                 image
                     .resizable()
                     .aspectRatio(contentMode: .fill)
-                    .frame(width: width, height: width * 1.1)
+                    .frame(width: width, height: width * 1.5)
                     .clipped()
             } placeholder: {
                 Rectangle()
                     .fill(Color(.systemGray6))
-                    .frame(width: width, height: width * 1.1)
+                    .frame(width: width, height: width * 1.5)
             }
-            .frame(width: width, height: width * 1.1)
-            .clipShape(CustomCorner(radius: 20, corners: [.topLeft, .topRight]))
-            // Bookmark overlay removed
+            .frame(width: width, height: width * 1.5)
             
-            // 2. Footer (Clean White)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(event.category.uppercased())
-                    .font(.system(size: 9, weight: .heavy))
-                    .foregroundStyle(Color.thriveOrange) // Pop color textual accent
-                    .padding(.bottom, 2)
-                
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.86)],
+                startPoint: .center,
+                endPoint: .bottom
+            )
+            
+            VStack(alignment: .leading, spacing: 4) {
                 Text(event.title)
-                    .font(.system(size: 16, weight: .black))
-                    .foregroundStyle(.black)
+                    .font(.system(size: 14, weight: .heavy))
+                    .foregroundStyle(.white)
                     .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
                 
-                HStack {
-                    Text(event.date)
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                }
+                Text(event.date)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.74))
             }
-            .padding(16)
+            .padding(10)
             .frame(width: width, alignment: .leading)
-            .background(Color.white)
         }
-        .background(Color.white)
-        .clipShape(RoundedRectangle(cornerRadius: 20)) // Professional Uniform Radius
-        .shadow(color: Color.black.opacity(0.08), radius: 10, x: 0, y: 5)
+        .frame(width: width, height: width * 1.5)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(Color.white.opacity(0.1), lineWidth: 1)
+        )
     }
 }
 

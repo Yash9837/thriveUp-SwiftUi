@@ -42,22 +42,22 @@ struct EngageView: View {
                         // Header Row
                         HStack(alignment: .center) {
                             Text("Engage")
-                                .font(.system(size: 34, weight: .black))
+                                .font(.system(size: 38, weight: .heavy, design: .rounded))
                                 .foregroundStyle(Color.primary)
                                 .tracking(-1)
                             
                             Spacer()
                             
-                            // New Chat Button - Show only on Personal tab
+                                    // New Chat Button - Show only on Personal tab
                             if selectedSegment == 0 {
                                 Button {
                                     showNewChat = true
                                 } label: {
                                     Image(systemName: "plus")
                                         .font(.system(size: 20, weight: .semibold))
-                                        .foregroundStyle(.black)
+                                        .foregroundStyle(.white)
                                         .frame(width: 44, height: 44)
-                                        .background(Color(uiColor: .systemGray6))
+                                        .background(Color.thriveOrange)
                                         .clipShape(Circle())
                                 }
                                 .transition(.scale.combined(with: .opacity))
@@ -87,7 +87,7 @@ struct EngageView: View {
                                             ZStack {
                                                 if isSelected {
                                                     Capsule()
-                                                        .fill(Color.black)
+                                                        .fill(Color.thriveOrange)
                                                         .matchedGeometryEffect(id: "ActiveMainTab", in: animationNamespace)
                                                 }
                                             }
@@ -103,59 +103,57 @@ struct EngageView: View {
                         .padding(.bottom, 10)
                         
                         // MARK: - Personal Tab Sub-Header (Single Row: Search + Filter)
-                        if selectedSegment == 0 {
-                            HStack(spacing: 12) {
-                                // Search Bar
-                                HStack(spacing: 8) {
-                                    Image(systemName: "magnifyingglass")
-                                        .font(.system(size: 16, weight: .semibold))
-                                        .foregroundStyle(Color.secondary)
-                                    
-                                    TextField("Search chats...", text: $searchText)
-                                        .font(.system(size: 16, weight: .medium))
-                                        .focused($isSearchFocused)
-                                    
-                                    if !searchText.isEmpty {
-                                        Button { searchText = "" } label: {
-                                            Image(systemName: "xmark.circle.fill")
-                                                .foregroundStyle(Color.secondary)
-                                        }
-                                    }
-                                }
-                                .padding(.horizontal, 16)
-                                .frame(height: 46)
-                                .background(Color.white)
-                                .clipShape(Capsule())
-                                .shadow(color: Color.black.opacity(0.05), radius: 10, y: 5)
+                        HStack(spacing: 12) {
+                            // Search Bar
+                            HStack(spacing: 8) {
+                                Image(systemName: "magnifyingglass")
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(Color.secondary)
                                 
-                                // Filter Menu Button
-                                Menu {
-                                    Button { personalSubTab = 0 } label: {
-                                        Label("All Chats", systemImage: personalSubTab == 0 ? "checkmark" : "")
+                                TextField("Search chats...", text: $searchText)
+                                    .font(.system(size: 16, weight: .medium))
+                                    .focused($isSearchFocused)
+                                
+                                if !searchText.isEmpty {
+                                    Button { searchText = "" } label: {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .foregroundStyle(Color.secondary)
                                     }
-                                    Button { personalSubTab = 1 } label: {
-                                        Label("Direct Messages", systemImage: personalSubTab == 1 ? "checkmark" : "")
-                                    }
-                                    Button { personalSubTab = 2 } label: {
-                                        Label("Groups", systemImage: personalSubTab == 2 ? "checkmark" : "")
-                                    }
-                                } label: {
-                                    ZStack {
-                                        Circle()
-                                            .fill(personalSubTab == 0 ? Color.white : Color.black)
-                                            .frame(width: 46, height: 46)
-                                        
-                                        Image(systemName: "line.3.horizontal.decrease.circle")
-                                            .font(.system(size: 20, weight: .semibold))
-                                            .foregroundStyle(personalSubTab == 0 ? .black : .white)
-                                    }
-                                    .shadow(color: Color.black.opacity(0.05), radius: 10, y: 5)
                                 }
                             }
-                            .padding(.horizontal, 20)
-                            .padding(.bottom, 10)
-                            .zIndex(9)
+                            .padding(.horizontal, 16)
+                            .frame(height: 46)
+                            .background(Color.white)
+                            .clipShape(Capsule())
+                            .shadow(color: Color.black.opacity(0.05), radius: 10, y: 5)
+                            
+                            // Filter Menu Button
+                            Menu {
+                                Button { personalSubTab = 0 } label: {
+                                    Label("All Chats", systemImage: personalSubTab == 0 ? "checkmark" : "")
+                                }
+                                Button { personalSubTab = 1 } label: {
+                                    Label("Direct Messages", systemImage: personalSubTab == 1 ? "checkmark" : "")
+                                }
+                                Button { personalSubTab = 2 } label: {
+                                    Label("Groups", systemImage: personalSubTab == 2 ? "checkmark" : "")
+                                }
+                            } label: {
+                                ZStack {
+                                    Circle()
+                                        .fill(personalSubTab == 0 ? Color.white : Color.thriveOrange)
+                                        .frame(width: 46, height: 46)
+                                    
+                                    Image(systemName: "line.3.horizontal.decrease.circle")
+                                        .font(.system(size: 20, weight: .semibold))
+                                        .foregroundStyle(personalSubTab == 0 ? Color.primary : .white)
+                                }
+                                .shadow(color: Color.black.opacity(0.05), radius: 10, y: 5)
+                            }
                         }
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 10)
+                        .zIndex(9)
                         
                         // MARK: - Content Views
                         ZStack {
@@ -242,7 +240,7 @@ struct EngageView: View {
                 }
             } else {
                 ScrollView(showsIndicators: false) {
-                    LazyVStack(spacing: 16) {
+                    LazyVStack(spacing: 0) { // Removed spacing
                         // Chats List
                         if filteredChats.isEmpty {
                             ContentUnavailableView.search(text: searchText)
@@ -260,7 +258,7 @@ struct EngageView: View {
                                 } label: {
                                     PremiumChatRow(chat: chat, currentUserId: authViewModel.currentUser?.id ?? "")
                                 }
-                                .buttonStyle(ScaleButtonStyle())
+                                .buttonStyle(PlainButtonStyle()) // Changed to plain for list feel
                                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                     Button(role: .destructive) {
                                         Task {
@@ -300,6 +298,8 @@ struct EngageView: View {
                                         Label("Block User", systemImage: "hand.raised.fill")
                                     }
                                 }
+                                
+                                Divider().padding(.leading, 80) // List separator
                             }
                         }
                         
@@ -309,6 +309,7 @@ struct EngageView: View {
                                 Text("Sent Requests (\(friendsViewModel.sentRequests.count))")
                                     .font(.system(size: 18, weight: .bold, design: .rounded))
                                     .padding(.horizontal, 16)
+                                    .padding(.top, 20)
                                 
                                 ForEach(friendsViewModel.sentRequests) { request in
                                     SentRequestRow(
@@ -321,9 +322,10 @@ struct EngageView: View {
                                         },
                                         viewModel: friendsViewModel
                                     )
+                                    Divider().padding(.leading, 16)
                                 }
                             }
-                            .padding(.horizontal, 20)
+                            //Removed horizontal padding for full bleed
                         }
                         
                         // Bottom Padding
@@ -336,26 +338,35 @@ struct EngageView: View {
     
     // MARK: - Events List View
     private var eventsList: some View {
-        let eventChats = chatRepository.chats.filter { $0.type == "group" }
+        let baseEventChats = chatRepository.chats.filter { $0.type == "group" }
+        let eventChats: [ChatModel] = searchText.isEmpty ? baseEventChats : baseEventChats.filter { chat in
+             let lastMsg = chat.lastMessage ?? ""
+             return lastMsg.lowercased().contains(searchText.lowercased()) ||
+                    (chat.groupName ?? "").lowercased().contains(searchText.lowercased())
+        }
         
         return ZStack {
             Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
             
             if eventChats.isEmpty {
-                 VStack(spacing: 16) {
-                     Image(systemName: "person.3.fill")
-                         .font(.system(size: 44))
-                         .foregroundStyle(.gray.opacity(0.3))
-                     Text("No Event Groups")
-                         .font(.headline)
-                         .foregroundStyle(.gray)
-                     Text("Register for events to join their groups!")
-                         .font(.subheadline)
-                         .foregroundStyle(.secondary)
-                 }
+                if searchText.isEmpty {
+                     VStack(spacing: 16) {
+                         Image(systemName: "person.3.fill")
+                             .font(.system(size: 44))
+                             .foregroundStyle(.gray.opacity(0.3))
+                         Text("No Event Groups")
+                             .font(.headline)
+                             .foregroundStyle(.gray)
+                         Text("Register for events to join their groups!")
+                             .font(.subheadline)
+                             .foregroundStyle(.secondary)
+                     }
+                } else {
+                    ContentUnavailableView.search(text: searchText)
+                }
             } else {
                 ScrollView(showsIndicators: false) {
-                     LazyVStack(spacing: 16) {
+                     LazyVStack(spacing: 0) {
                          Color.clear.frame(height: 10)
                          
                          ForEach(eventChats) { chat in
@@ -367,7 +378,9 @@ struct EngageView: View {
                              } label: {
                                  PremiumChatRow(chat: chat, currentUserId: authViewModel.currentUser?.id ?? "")
                              }
-                             .buttonStyle(ScaleButtonStyle())
+                             .buttonStyle(PlainButtonStyle())
+                             
+                             Divider().padding(.leading, 80)
                         }
                         
                          Color.clear.frame(height: 100)
@@ -405,7 +418,7 @@ struct EngageView: View {
                     if hasUnreadMessages {
                         Circle()
                             .strokeBorder(gradientRing, lineWidth: 3)
-                            .frame(width: 66, height: 66)
+                            .frame(width: 60, height: 60)
                     }
                     
                     if let imageUrl = otherUserImageUrl, let url = URL(string: imageUrl) {
@@ -414,7 +427,7 @@ struct EngageView: View {
                         } placeholder: {
                             avatarPlaceholder
                         }
-                        .frame(width: 56, height: 56)
+                        .frame(width: 50, height: 50)
                         .clipShape(Circle())
                     } else {
                         avatarPlaceholder
@@ -431,7 +444,7 @@ struct EngageView: View {
                         
                         if let time = chat.lastMessageTime {
                             Text(timeAgo(from: time))
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(.system(size: 12, weight: .regular))
                                 .foregroundStyle(hasUnreadMessages ? Color.thriveOrange : Color.secondary)
                         }
                     }
@@ -440,7 +453,7 @@ struct EngageView: View {
                         Text(chat.lastMessage ?? "Start a conversation ✨")
                             .font(.system(size: 14, weight: hasUnreadMessages ? .semibold : .regular))
                             .foregroundStyle(hasUnreadMessages ? Color.primary : Color.secondary)
-                            .lineLimit(2)
+                            .lineLimit(1)
                             .multilineTextAlignment(.leading)
                         
                         Spacer(minLength: 8)
@@ -452,21 +465,21 @@ struct EngageView: View {
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
-                                .background(Color.green) // iMessage Green
+                                .background(Color.thriveOrange)
                                 .clipShape(Capsule())
                         } else {
                             // Chevron for normal state
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(Color.gray.opacity(0.3))
                         }
                     }
                 }
             }
-            .padding(16)
-            .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: 24))
-            .shadow(color: Color.black.opacity(hasUnreadMessages ? 0.08 : 0.04), radius: 10, x: 0, y: 5)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(Color.white) // Clean list background
+            .contentShape(Rectangle()) // Full tap area
             .task {
                 if chat.type == "group" {
                     self.otherUserImageUrl = chat.groupImageURL
@@ -479,8 +492,8 @@ struct EngageView: View {
         
         private var avatarPlaceholder: some View {
             Circle()
-                .fill(LinearGradient(colors: [.gray.opacity(0.3), .gray.opacity(0.1)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                .frame(width: 56, height: 56)
+            .fill(Color(uiColor: .systemGray6))
+                .frame(width: 50, height: 50)
                 .overlay(
                     Group {
                          if chat.type == "group" {

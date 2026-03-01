@@ -111,17 +111,45 @@ struct Comment: Identifiable, Codable {
 
 struct Update: Identifiable, Codable {
     let id: String
+    let eventId: String?
+    let chatId: String?
+    let authorId: String?
     let title: String
     let content: String
     let imageURL: String?
     let timestamp: Date
     let category: String?
+
+    init(
+        id: String,
+        eventId: String?,
+        chatId: String? = nil,
+        authorId: String? = nil,
+        title: String,
+        content: String,
+        imageURL: String?,
+        timestamp: Date,
+        category: String?
+    ) {
+        self.id = id
+        self.eventId = eventId
+        self.chatId = chatId
+        self.authorId = authorId
+        self.title = title
+        self.content = content
+        self.imageURL = imageURL
+        self.timestamp = timestamp
+        self.category = category
+    }
     
     static func fromFirestore(_ document: DocumentSnapshot) -> Update? {
         guard let data = document.data() else { return nil }
         
         return Update(
             id: document.documentID,
+            eventId: data["eventId"] as? String,
+            chatId: data["chatId"] as? String,
+            authorId: data["authorId"] as? String,
             title: data["title"] as? String ?? "",
             content: data["content"] as? String ?? "",
             imageURL: data["imageURL"] as? String,
@@ -136,6 +164,15 @@ struct Update: Identifiable, Codable {
             "content": content,
             "timestamp": Timestamp(date: timestamp)
         ]
+        if let eventId = eventId {
+            dict["eventId"] = eventId
+        }
+        if let chatId = chatId, !chatId.isEmpty {
+            dict["chatId"] = chatId
+        }
+        if let authorId = authorId, !authorId.isEmpty {
+            dict["authorId"] = authorId
+        }
         
         if let imageURL = imageURL {
             dict["imageURL"] = imageURL

@@ -843,7 +843,8 @@ struct CreateEventView: View {
                         participantIds: [], // Start with just the organizer
                         groupName: title,
                         groupImage: imageURL, // Pass event image as group avatar
-                        eventId: eventId
+                        eventId: eventId,
+                        purposeTag: "Event Coordination"
                     )
                     print("✅ Event group chat created")
                 }

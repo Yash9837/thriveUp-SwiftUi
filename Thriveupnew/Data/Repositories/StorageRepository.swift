@@ -8,6 +8,7 @@
 import Foundation
 import FirebaseStorage
 import UIKit
+import UniformTypeIdentifiers
 
 class StorageRepository {
     
@@ -75,6 +76,31 @@ class StorageRepository {
             return downloadURL.absoluteString
         } catch {
             print("❌ Failed to upload audio: \(error.localizedDescription)")
+            throw StorageError.uploadFailed
+        }
+    }
+
+    // MARK: - Upload File
+
+    func uploadFile(url: URL, folder: String) async throws -> String {
+        let ext = url.pathExtension.isEmpty ? "bin" : url.pathExtension
+        let filename = UUID().uuidString + "." + ext
+        let ref = storage.reference().child(folder).child(filename)
+
+        let metadata = StorageMetadata()
+        if let type = UTType(filenameExtension: ext), let mime = type.preferredMIMEType {
+            metadata.contentType = mime
+        } else {
+            metadata.contentType = "application/octet-stream"
+        }
+
+        do {
+            let data = try Data(contentsOf: url)
+            _ = try await ref.putDataAsync(data, metadata: metadata)
+            let downloadURL = try await ref.downloadURL()
+            return downloadURL.absoluteString
+        } catch {
+            print("❌ Failed to upload file: \(error.localizedDescription)")
             throw StorageError.uploadFailed
         }
     }

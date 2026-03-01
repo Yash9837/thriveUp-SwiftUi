@@ -9,48 +9,49 @@ import SwiftUI
 
 struct TypingIndicatorView: View {
     @State private var animationOffset: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
     var body: some View {
         HStack(spacing: 8) {
             Circle()
-                .fill(Color.gray)
+                .fill(ChatTheme.Color.textSecondary.opacity(0.8))
                 .frame(width: 8, height: 8)
                 .offset(y: animationOffset)
                 .animation(
-                    Animation.easeInOut(duration: 0.6)
+                    Animation.easeInOut(duration: reduceMotion ? ChatTheme.Motion.reduced : 0.6)
                         .repeatForever(autoreverses: true)
                         .delay(0),
                     value: animationOffset
                 )
             
             Circle()
-                .fill(Color.gray)
+                .fill(ChatTheme.Color.textSecondary.opacity(0.8))
                 .frame(width: 8, height: 8)
                 .offset(y: animationOffset)
                 .animation(
-                    Animation.easeInOut(duration: 0.6)
+                    Animation.easeInOut(duration: reduceMotion ? ChatTheme.Motion.reduced : 0.6)
                         .repeatForever(autoreverses: true)
-                        .delay(0.2),
+                        .delay(0.15),
                     value: animationOffset
                 )
             
             Circle()
-                .fill(Color.gray)
+                .fill(ChatTheme.Color.textSecondary.opacity(0.8))
                 .frame(width: 8, height: 8)
                 .offset(y: animationOffset)
                 .animation(
-                    Animation.easeInOut(duration: 0.6)
+                    Animation.easeInOut(duration: reduceMotion ? ChatTheme.Motion.reduced : 0.6)
                         .repeatForever(autoreverses: true)
-                        .delay(0.4),
+                        .delay(0.30),
                     value: animationOffset
                 )
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Color(.systemGray5))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .background(ChatTheme.Color.incomingBubble)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .onAppear {
-            animationOffset = -4
+            animationOffset = reduceMotion ? 0 : -4
         }
     }
 }
@@ -64,8 +65,8 @@ struct TypingIndicatorBubble: View {
                 TypingIndicatorView()
                 
                 Text("\(userName) is typing...")
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
+                    .font(ChatTheme.Typography.metadata)
+                    .foregroundStyle(.secondary)
             }
             
             Spacer(minLength: 60)

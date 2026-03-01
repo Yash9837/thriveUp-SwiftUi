@@ -73,7 +73,7 @@ struct EventDetailView: View {
             }
             .navigationDestination(isPresented: $showChat) {
                 if let chatId = chatId, let organizerId = event.organizerId {
-                    ChatDetailView(
+                    ChatDetailScreenV2(
                         chatId: chatId,
                         otherUserId: organizerId,
                         otherUserName: event.organizerName

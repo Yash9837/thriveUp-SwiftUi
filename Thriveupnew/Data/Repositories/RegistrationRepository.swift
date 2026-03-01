@@ -35,15 +35,42 @@ class RegistrationRepository: ObservableObject {
     }
     
     private func addUserToEventGroupChat(eventId: String, userId: String) async throws {
-        // Find the chat
-        let snapshot = try await db.collection("chats")
+        // Find or recover the event chat thread
+        var snapshot = try await db.collection("chats")
             .whereField("eventId", isEqualTo: eventId)
             .whereField("type", isEqualTo: "group")
             .limit(to: 1)
             .getDocuments()
-            
+
+        if snapshot.documents.isEmpty {
+            let eventDoc = try await db.collection("events").document(eventId).getDocument()
+            let eventData = eventDoc.data() ?? [:]
+            let title = eventData["title"] as? String ?? "Event Group"
+            let organizerId = eventData["userId"] as? String ?? userId
+            let image = (eventData["thumbnailURL"] as? String)
+                ?? (eventData["imageURL"] as? String)
+                ?? (eventData["eventImageURL"] as? String)
+                ?? (eventData["imageName"] as? String)
+
+            let chatRepository = ChatRepository()
+            _ = try await chatRepository.createGroupChat(
+                creatorId: organizerId,
+                participantIds: [],
+                groupName: title,
+                groupImage: image,
+                eventId: eventId,
+                purposeTag: "Event Coordination"
+            )
+
+            snapshot = try await db.collection("chats")
+                .whereField("eventId", isEqualTo: eventId)
+                .whereField("type", isEqualTo: "group")
+                .limit(to: 1)
+                .getDocuments()
+        }
+
         guard let chatDoc = snapshot.documents.first else {
-            print("⚠️ No group chat found for event \(eventId)")
+            print("⚠️ Unable to recover or create event group chat for event \(eventId)")
             return
         }
         
@@ -52,7 +79,6 @@ class RegistrationRepository: ObservableObject {
         let userName = userDoc.data()?["name"] as? String ?? "Unknown"
         
         // Update Chat
-        // Note: participantNames arrayUnion might duplicate common names, but acceptable for now
         try await db.collection("chats").document(chatDoc.documentID).updateData([
             "participants": FieldValue.arrayUnion([userId]),
             "participantNames": FieldValue.arrayUnion([userName])

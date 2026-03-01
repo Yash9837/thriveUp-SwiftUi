@@ -145,7 +145,7 @@ struct LoginView: View {
                                         showForgotPassword = true
                                     } label: {
                                         HStack(spacing: 6) {
-                                            Image(systemName: "questionmark.key.fill")
+                                            Image(systemName: "key.fill")
                                                 .font(.system(size: 12))
                                             Text("Forgot Password?")
                                         }

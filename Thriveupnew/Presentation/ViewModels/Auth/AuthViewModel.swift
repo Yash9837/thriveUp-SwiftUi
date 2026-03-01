@@ -8,8 +8,10 @@
 import Foundation
 import FirebaseAuth
 import FirebaseFirestore
+import FirebaseDatabase
 import AuthenticationServices
 import Combine
+import UIKit
 
 @MainActor
 class AuthViewModel: ObservableObject {
@@ -21,17 +23,21 @@ class AuthViewModel: ObservableObject {
     @Published var showError = false
     
     private let db = Firestore.firestore()
+    private let rtdb = Database.database().reference()
     private let userRepository = UserRepository()
     private var authStateListener: AuthStateDidChangeListenerHandle?
+    private var lifecycleObservers: [NSObjectProtocol] = []
     
     init() {
         setupAuthStateListener()
+        setupPresenceLifecycleObservers()
     }
     
     deinit {
         if let listener = authStateListener {
             Auth.auth().removeStateDidChangeListener(listener)
         }
+        lifecycleObservers.forEach { NotificationCenter.default.removeObserver($0) }
     }
     
     // MARK: - Auth State Listener
@@ -45,11 +51,21 @@ class AuthViewModel: ObservableObject {
                 
                 if let user = user {
                     print("🔔 User authenticated, loading profile...")
-                    await self.loadCurrentUser(userId: user.uid)
-                    self.isAuthenticated = true
+                    self.isLoading = false
+                    Task { await self.setRealtimePresence(userId: user.uid, isOnline: true) }
+                    let loadedUser = await self.loadCurrentUser(userId: user.uid)
+                    self.isAuthenticated = loadedUser != nil
+                    if loadedUser == nil {
+                        self.errorMessage = "We couldn't load your user profile. Please try again."
+                        self.showError = true
+                    }
                     print("🔔 isAuthenticated set to true, currentUser: \(self.currentUser?.name ?? "nil")")
                 } else {
                     print("🔔 User signed out")
+                    if let previousUserId = self.currentUser?.id {
+                        Task { await self.setRealtimePresence(userId: previousUserId, isOnline: false) }
+                    }
+                    self.isLoading = false
                     self.currentUser = nil
                     self.isAuthenticated = false
                 }
@@ -163,14 +179,21 @@ class AuthViewModel: ObservableObject {
             print("🔑 Signing in with email: \(email)")
             let result = try await Auth.auth().signIn(withEmail: email, password: password)
             print("✅ Sign-in successful, user: \(result.user.uid)")
-            
-            // Auth state listener will handle loading user and setting isAuthenticated
+            // Release loading state immediately after Firebase auth succeeds.
             isLoading = false
+
+            // Load profile immediately so UI doesn't depend solely on listener timing.
+            let loadedUser = await loadCurrentUser(userId: result.user.uid)
+            isAuthenticated = loadedUser != nil
+            if loadedUser == nil {
+                errorMessage = "Signed in, but we couldn't load your profile."
+                showError = true
+            }
             
         } catch {
             print("❌ Sign-in error: \(error.localizedDescription)")
             isLoading = false
-            errorMessage = error.localizedDescription
+            errorMessage = authFriendlyMessage(for: error)
             showError = true
             throw error
         }
@@ -306,31 +329,40 @@ class AuthViewModel: ObservableObject {
     func signOut() async throws {
         print("🚪 Signing out...")
         isLoading = true
-        
+        let userId = currentUser?.id
+
+        // Presence should never block logout UX.
+        if let userId, !userId.isEmpty {
+            Task { [weak self] in
+                await self?.setRealtimePresence(userId: userId, isOnline: false)
+            }
+        }
+
         do {
             // Sign out from Firebase
-            // The auth state listener will automatically clear user data
             try Auth.auth().signOut()
             print("✅ Sign-out successful")
-            
-            // Explicitly clear user state to ensure immediate UI update
+        } catch {
+            // Keep UI consistent even if Firebase signOut throws.
+            print("❌ Sign-out error: \(error.localizedDescription)")
+            errorMessage = error.localizedDescription
+            showError = true
             currentUser = nil
             isAuthenticated = false
             isLoading = false
-            
-        } catch {
-            print("❌ Sign-out error: \(error.localizedDescription)")
-            isLoading = false
-            errorMessage = error.localizedDescription
-            showError = true
             throw error
         }
+
+        // Explicitly clear user state to ensure immediate UI update.
+        currentUser = nil
+        isAuthenticated = false
+        isLoading = false
     }
     
     // MARK: - User Profile
     
     @MainActor
-    private func loadCurrentUser(userId: String) async {
+    private func loadCurrentUser(userId: String) async -> UserModel? {
         print("👤 Loading current user: \(userId)")
         do {
             // Try to fetch user, with a small retry mechanism for newly created users
@@ -352,21 +384,163 @@ class AuthViewModel: ObservableObject {
             
             if let user = user {
                 currentUser = user
+                isAuthenticated = true
+                NotificationCenter.default.post(name: .userDidLogin, object: nil)
                 print("✅ Current user loaded successfully: \(user.name)")
             } else {
                 print("❌ Failed to load user after \(maxAttempts) attempts")
-                currentUser = nil
+                if let repaired = try? await ensureFallbackUserProfile(userId: userId) {
+                    currentUser = repaired
+                    isAuthenticated = true
+                    NotificationCenter.default.post(name: .userDidLogin, object: nil)
+                    print("✅ Recovered missing user profile for \(userId)")
+                } else {
+                    currentUser = nil
+                    isAuthenticated = false
+                }
             }
             
-            // Update last active timestamp
+            // Update last active timestamp without blocking navigation transition.
             if currentUser != nil {
-                try? await db.collection("users").document(userId).updateData([
-                    "lastActive": FieldValue.serverTimestamp()
-                ])
+                Task.detached { [db] in
+                    try? await db.collection("users").document(userId).updateData([
+                        "lastActive": FieldValue.serverTimestamp()
+                    ])
+                }
+                Task { await self.setRealtimePresence(userId: userId, isOnline: true) }
             }
+            return currentUser
         } catch {
             print("❌ Error loading user: \(error.localizedDescription)")
             currentUser = nil
+            isAuthenticated = false
+            return nil
+        }
+    }
+
+    private func setRealtimePresence(userId: String, isOnline: Bool) async {
+        guard !userId.isEmpty else { return }
+        let ref = rtdb.child("presence").child(userId)
+        if isOnline {
+            try? await ref.updateChildValues([
+                "isOnline": true,
+                "lastSeen": ServerValue.timestamp()
+            ])
+            try? await ref.onDisconnectSetValue([
+                "isOnline": false,
+                "lastSeen": ServerValue.timestamp()
+            ])
+        } else {
+            try? await ref.updateChildValues([
+                "isOnline": false,
+                "lastSeen": ServerValue.timestamp()
+            ])
+        }
+    }
+
+    private func setupPresenceLifecycleObservers() {
+        let willResign = NotificationCenter.default.addObserver(
+            forName: UIApplication.willResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self = self else { return }
+            guard let userId = self.currentUser?.id ?? Auth.auth().currentUser?.uid, !userId.isEmpty else { return }
+            Task { await self.setRealtimePresence(userId: userId, isOnline: false) }
+        }
+
+        let didBecome = NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self = self else { return }
+            guard let userId = self.currentUser?.id ?? Auth.auth().currentUser?.uid, !userId.isEmpty else { return }
+            Task { await self.setRealtimePresence(userId: userId, isOnline: true) }
+        }
+
+        lifecycleObservers = [willResign, didBecome]
+    }
+
+    private func ensureFallbackUserProfile(userId: String) async throws -> UserModel {
+        if let existing = try await userRepository.fetchUser(userId: userId) {
+            return existing
+        }
+
+        guard let authUser = Auth.auth().currentUser else {
+            throw AuthError.notAuthenticated
+        }
+
+        let resolvedEmail = authUser.email ?? ""
+        let inferredName = {
+            if let displayName = authUser.displayName, !displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return displayName
+            }
+            if !resolvedEmail.isEmpty, let prefix = resolvedEmail.split(separator: "@").first, !prefix.isEmpty {
+                return String(prefix)
+            }
+            return "ThriveUp User"
+        }()
+
+        let fallback = UserModel(
+            id: userId,
+            name: inferredName,
+            email: resolvedEmail,
+            profileImageURL: authUser.photoURL?.absoluteString,
+            bio: nil,
+            techStack: [],
+            interests: [],
+            userType: "user",
+            role: "user",
+            phoneNumber: authUser.phoneNumber,
+            college: nil,
+            university: nil,
+            collegeId: nil,
+            collegeEmail: resolvedEmail.isEmpty ? nil : resolvedEmail,
+            personalEmail: nil,
+            isApproved: true,
+            isEmailVerified: authUser.isEmailVerified,
+            yearOfStudy: nil,
+            course: nil,
+            department: nil,
+            specialization: nil,
+            githubUrl: nil,
+            linkedinUrl: nil,
+            poc: nil,
+            description: nil,
+            eventGroups: [],
+            groups: [],
+            clubName: nil,
+            clubPhotoURL: nil,
+            lastActive: Date(),
+            updatedAt: Date(),
+            createdAt: Date()
+        )
+
+        try await userRepository.createUser(fallback)
+        return fallback
+    }
+
+    private func authFriendlyMessage(for error: Error) -> String {
+        guard let nsError = error as NSError?,
+              nsError.domain == AuthErrorDomain,
+              let code = AuthErrorCode(rawValue: nsError.code) else {
+            return error.localizedDescription
+        }
+
+        switch code {
+        case .invalidEmail:
+            return "Invalid email format."
+        case .wrongPassword:
+            return "Incorrect password."
+        case .userNotFound:
+            return "No Firebase Auth account exists for this email."
+        case .networkError:
+            return "Network error. Check your internet and try again."
+        case .tooManyRequests:
+            return "Too many attempts. Please wait and try again."
+        default:
+            return error.localizedDescription
         }
     }
     

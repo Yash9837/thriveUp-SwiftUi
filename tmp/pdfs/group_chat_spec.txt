@@ -1,0 +1,428 @@
+WhatsApp iOS — Group Chat UI & UX: A–Z Deep Dive
+Scope: iOS mobile app (iPhone), current as of early 2026. Covers the group chat row in the chat list, the
+chat screen itself, the group info page, micro-interactions, gestures, admin controls, typography, theming —
+everything.
+1. THE CHAT LIST — HOW A GROUP APPEARS IN THE LIST
+1.1 The Row Layout
+Every conversation in WhatsApp sits in the Chats tab as a full-width tappable row. A group row is visually
+identical in structure to a 1:1 chat row but carries distinct contextual signals.
+Left side — Avatar The group icon is a circular image, defaulting to a tiled collage of the first four members'
+profile photos when no custom image is set. Once a custom photo is added (by an admin), that photo fills the
+circle. The avatar is approximately 52–54 pt in diameter. Tapping the avatar in the list does nothing special; only
+tapping the row opens the chat.
+Middle — Text stack There are two lines of text in the middle column, which stretches to fill all remaining
+horizontal space before the right-side metadata.
+Top line (bold): The group name, rendered in San Francisco semibold ~17pt. It truncates with an ellipsis
+if it overflows one line.
+Bottom line (regular): The message preview. In a group chat this is always prefixed with the sender's
+name followed by a colon — e.g., "Priya: see you at 8 👍 " — which is a key group-specific
+differentiation from 1:1 chats. If a media message was sent, the preview shows a small inline icon
+(camera emoji for photos, microphone for voice, document icon for files) followed by a label like
+"Photo," "Voice message," or the filename. If you sent the last message, the prefix reads "You:".
+System/admin messages (e.g., "You were added" or "Alice changed the group description") appear in a
+slightly dimmer italic-style grey. Disappearing message previews show a timer icon.
+Right side — Metadata column A vertical two-line right-aligned column:
+Top: Timestamp — shown as a time (e.g., "3:42 PM") for today's messages, a short day name ("Mon")
+for this week, and a date ("12/02/25") beyond that. The timestamp turns green when the chat has unread
+messages.
+Bottom: Zero to three indicator badges/icons stacked or side by side:
+Green unread count badge — a filled green circle with white number. This is the primary unread
+indicator.
+Mute icon — a crossed-out speaker ( 🔇 ) grey glyph appears beside or below the count when
+notifications are muted. Muted groups still show the count badge but in a grey/muted green tone
+rather than vivid green.
+
+@ mention badge — a small green @ badge appears alongside the unread count when you have
+been directly @mentioned inside a muted group. This is critical UX: it breaks through muting so
+you don't miss direct calls.
+Pinned chat icon — a small grey pin icon appears if the chat has been pinned to the top of the list.
+Pinned chats appear anchored at the very top of the Chats tab, above all other conversations, and are visually
+marked with the pin icon. Up to three chats can be pinned simultaneously.
+1.2 Chat Filters Bar
+At the top of the Chats tab (below the navigation bar), a horizontally scrollable pill-shaped filter chip bar
+appears with options: All · Unread · Favourites · Groups and any custom lists you've created (e.g., "Family,"
+"Work"). Tapping "Groups" instantly filters the list to show only group chats. The selected chip is visually
+filled/highlighted in green; unselected chips are outlined/ghost style. This bar was introduced in April 2024 and
+is a significant navigational affordance for power users with many chats.
+1.3 Swipe Actions on a Chat Row
+Swiping right-to-left (leading edge to trailing) on a group chat row reveals contextual quick actions:
+Archive — grey, slides the chat out of the main list into the archived section.
+Mute / Unmute — toggles notification muting.
+Pin / Unpin — pins or unpins the chat to the top.
+Read / Unread — manually marks the chat as read or unread.
+Delete — with a destructive red color, removes the chat history locally (only if you've left the group or
+it's been deleted).
+Swiping left-to-right (trailing to leading) performs a single quick action: Mark as Read/Unread, which
+appears as a blue action with checkmark.
+These swipe actions are consistent with iOS-native conventions using UISwipeActionsConfiguration.
+1.4 Long-Press on a Chat Row
+A long press on a group row triggers iOS context menu / haptic peek. A preview card floats up showing the
+top portion of the chat, with a context menu of quick actions: Pin, Archive, Mute, Mark as Unread, and Delete.
+This leverages iOS's UIContextMenuInteraction for a native-feeling lift-and-preview.
+2. THE GROUP CHAT SCREEN
+2.1 Navigation Bar (Top Header)
+The top navigation bar contains:
+Back chevron (left) — standard iOS < back button returning to Chats list. Displays the number of
+unread messages on the back button in some versions.
+
+Group avatar (circular, ~38pt) — tapping it opens the Group Info page.
+Title area (center-left, next to avatar) — the group name in bold SF semibold ~17pt on the first line;
+below it, a subtitle line showing either:
+Member list preview: "You, Alice, Bob, and 12 others" (first few names, then count). This updates
+dynamically.
+"X online" real-time indicator: If multiple group members are active, it shows "3 online" as grey
+secondary text beneath the name. This was added in April 2025. It does not name which specific
+people are online — only a count — preserving individual privacy.
+Video call icon (right) — green video camera icon, tapping opens a group video call invite.
+Call icon (right) — green phone icon, for group voice calls.
+Tapping anywhere on the title/avatar area navigates to the Group Info page.
+2.2 Pinned Messages Banner
+When a message is pinned, a thin persistent banner appears just below the navigation bar but above the chat
+area. It shows a pin icon, a truncated preview of the pinned message content, and a subtle right-arrow to view
+all pinned messages. If multiple messages are pinned (up to 3 in a group), the banner cycles through them with a
+small dot pagination indicator. Tapping the banner jumps to that pinned message in the chat history.
+2.3 Chat Wallpaper & Background
+The chat area background is either:
+Default: White (light mode) or dark grey-black (dark mode), with subtle doodle patterns in WhatsApp
+green that tile softly as a watermark.
+Custom wallpaper: A user-selected image from camera roll or from WhatsApp's built-in library (30+
+new options added in 2025). Wallpapers are local-only — only visible to the person who set it.
+Chat theme colors: Since early 2025, WhatsApp rolled out per-chat (or global) color themes. Users
+choose from ~38 color options. The selected color tints the outgoing message bubbles and matches the
+wallpaper doodles. Themes are personal and not seen by other group members.
+2.4 Message Bubbles & Visual Design
+Incoming messages (others' messages) appear on the left side with no horizontal indent. The bubble has a
+rounded-rectangle shape with a small triangular "tail" pointing left. The background color is a very light
+grey/white by default (or the chosen theme color's lighter variant in dark mode). Incoming bubbles have a
+slightly larger left-side radius and a clipped lower-left corner for the tail.
+Outgoing messages (your own) appear on the right side, slightly inset from the right edge. The bubble defaults
+to a green tint (WhatsApp's signature). Since the 2025 theming update, this can be changed to any of 38 colors.
+Outgoing bubbles have a tail pointing right.
+Group-specific: Sender name label In any group chat, every incoming message bubble is prefixed at the top
+inside the bubble with the sender's name in a colored, bold label. Each participant gets a distinct hue
+
+(WhatsApp assigns a unique color per contact from a palette — ~12 colors cycling through the member list).
+This is a critical UX differentiator for groups vs 1:1 chats. Saved contacts show their name; unsaved numbers
+show their phone number.
+Member role badges: As of 2025, WhatsApp supports custom group member tags — short labels like "Team
+Lead," "Treasurer," or "Mary's Dad" set per member per group. These tags appear beneath the sender's name in
+small secondary text inside the bubble. They provide role context in large groups without requiring contacts to
+change their profile names.
+Message status indicators (outgoing only) A small icon cluster appears in the bottom-right corner of every
+outgoing bubble:
+Timestamp — grey text, e.g., "3:42 PM"
+Single grey tick — message sent to server
+Double grey tick — message delivered to recipient devices
+Double blue tick — message read by all members (this is the significant UX detail — in group chats,
+blue ticks appear only after every member has read the message, not just some of them)
+Read receipts can be turned off globally, which disables both showing your own read status to others
+AND seeing others' ticks turn blue.
+2.5 Message Types & Their Bubble Variants
+Text messages — Pure text in SF system font. Long messages fill full bubble width. URLs auto-detect and
+render as tappable blue underlined links with a link preview card appended below if the URL supports Open
+Graph metadata.
+Media messages (images/videos) — The bubble widens to fill ~70% of chat width. A thumbnail renders inline.
+The timestamp overlays the bottom-right of the media in a semi-transparent dark pill. Tapping the media
+expands it full screen. Videos show a centered play button overlay. Multiple images/videos can be sent as a
+gallery (up to 30 items), which renders as a carousel grid inside the bubble.
+Voice messages — Rendered as a waveform visualization bar (a horizontal row of small bars representing
+amplitude over time), a play button, and the duration. The waveform fills in with color as it plays. A playback
+speed button (1×, 1.5×, 2×) appears. Since 2025, voice transcriptions can be generated — a "Transcript" label
+appears below the waveform with the transcribed text.
+Documents — Rendered as a file icon (PDF, DOCX, etc. with appropriate color), file name, file size, and a
+download cloud icon. After download, tapping opens in the relevant iOS app.
+Location messages — A map tile thumbnail with a pin, showing approximate or live location. Live location
+shows a pulsing dot and a timer for how long it will be shared.
+Stickers — Render without a bubble background, just the sticker image floating in the chat. Typically
+~200×200 pt.
+GIFs — Render inline as looping video, similar to media bubbles.
+
+Contact cards — Show a mini contact card with avatar, name, and a "View Contact" or "Add to Contacts"
+button.
+Polls — Display as a card with a question, all answer options with progress bars showing vote percentages, a
+total vote count, and a "Vote" button. Tapping updates your selection in real-time.
+Events — Render as an event card with title, date/time, RSVP options (Going / Maybe / Can't Go), and a
+participant count. Events can be pinned in the chat.
+Voice chat announcements — A system-style card appears in the chat when a voice chat is started, with a
+"Join" button and a participant count.
+System messages — Displayed centered in the chat as grey italic text (no bubble), e.g., "Alice added Bob to the
+group," "You changed the group description," "Messages and calls are end-to-end encrypted."
+2.6 Reactions
+Any message can receive emoji reactions. Reactions appear as small emoji (or emoji + count) in a pill floating
+just below and partially overlapping the bottom edge of the bubble — on the right side for incoming, left side
+for outgoing. Multiple different reactions stack in the pill, each with a count if more than one person used it.
+Tappable reactions (2025): Tapping on an existing reaction pill immediately adds the same emoji as your own
+reaction, without opening the full emoji picker. This "+1" mechanic reduces friction for common agreement
+patterns.
+Tapping and holding on a bubble then swiping up from below reveals a reaction picker row: a strip of 6 quick-
+access emojis ( ❤  👍  😂  😲  😢  🙏 ) plus a + button to open the full emoji keyboard. Since mid-2025, this
+full keyboard includes full sticker support (imported packs, animated stickers).
+Long-pressing on a reaction pill shows a sheet listing which users reacted with what emoji.
+2.7 Message Long-Press Context Menu
+Long-pressing any message bubble triggers a haptic feedback pulse and presents a floating action sheet above
+or below the bubble (dynamically positioned to avoid edges). The menu items for group messages typically
+include:
+React (opens the quick emoji strip)
+Reply (pre-fills the reply bar with a quoted preview of that message)
+Forward (opens a contact/group picker)
+Copy (text only)
+Star / Unstar (saves to starred messages)
+Pin (pin to top of chat, admin-controlled in groups)
+Translate (new 2025, translates the bubble in-place)
+Info (for outgoing messages: shows a list of who read it and when, a "Delivered" list, and a "Played" list
+for voice messages)
+
+Edit (for outgoing messages, within a 15-minute window — editing marks the message with a small
+"Edited" label)
+Delete — expands into a sub-menu: "Delete for Me" (removes locally) or "Delete for Everyone"
+(removes within a time window, replaced with "This message was deleted" placeholder)
+Report (for incoming messages — sends a silent report to WhatsApp)
+More (enables multi-select mode for bulk forward/delete)
+The context menu renders as a native iOS-style blurred card using UIMenu, with the message bubble itself
+slightly elevated/floating above a dimmed overlay.
+2.8 Reply Threading
+Standard inline reply: Swiping right on any message bubble (drag-to-reply gesture) attaches a quoted
+preview bar in the composer area showing the original sender's name in their assigned color, and a truncated
+snippet of the original message. Your reply message then contains this quoted block at the top of the bubble
+visually connecting it back. Tapping the quote in any bubble jumps to the original message with a brief yellow
+highlight flash.
+New threaded replies (2025 beta/rollout): WhatsApp introduced a dedicated reply thread system where
+responses to a specific message are grouped under a "thread" indicator. A "See all replies (N)" indicator appears
+below the original message, and tapping it expands a thread view. This is separate from the inline reply chain
+behavior.
+2.9 @Mentions
+Typing @ in the composer triggers a live-search popup list of group members, filterable as you type their
+name. Selecting a name inserts a blue @Name  mention tag in the message. The mentioned person receives a
+notification override even if the group is muted. In the chat list, they see both the unread count badge AND a
+separate @ green badge.
+2.10 The Composer Bar (Bottom Input Area)
+The composer area is a persistent bar anchored to the bottom of the screen, floating above the iOS home
+indicator. It contains:
+Emoji/keyboard toggle (left): A smiley face icon that switches between the iOS system keyboard and
+WhatsApp's built-in emoji/sticker/GIF panel.
+Text input field (center): A rounded text area that grows vertically as text is typed (up to about 5 visible lines
+before it becomes scrollable). Placeholder text reads "Message." Supports formatting: bold (*text*), italic
+( _text_), strikethrough (~text~), monospace (`text` ), and since 2024 WhatsApp's own formatting toolbar
+appears above the keyboard when text is selected, offering B/I/S/TT/list buttons. Links auto-detect and generate
+inline previews.
+Attachment icon (left of text field, paper clip or +): Tapping opens an attachment tray that slides up from
+the bottom. The tray is organized as a vertical list of action rows with icons:
+Photo & Video Library
+
+Camera (opens inline camera)
+Scan Document (iOS 2025 feature — opens document scanner with crop/straighten tools)
+Contact
+Location
+Document
+Poll (group-specific)
+GIF
+Each option has a descriptive icon and label. The tray was redesigned in 2025 from an older grid layout to this
+cleaner list.
+Audio toggle (right of text field): When the text field is empty, this shows a microphone icon for voice
+messages. Tap-and-hold records; releasing sends. Sliding left while holding cancels. Sliding up locks recording
+so you can record hands-free. A waveform and timer appear during recording. When the text field has content,
+this icon becomes a send button (green arrow) — the transition is animated.
+Camera shortcut: Next to the microphone/send button, there's a camera icon that jumps directly to the
+WhatsApp camera (bypassing the attachment tray).
+2.11 Voice Chat Banner
+If a group voice chat is active, a persistent green banner appears just above the composer bar saying "Tap to
+join voice chat" with a participant count and waveform animation of active speakers. Tapping joins. The voice
+chat runs in-app without ringing other members. Initiated by swiping up at the bottom of the group chat.
+2.12 Scroll Behavior & Jump Controls
+The chat scrolls vertically with standard iOS momentum. As you scroll up through history, a floating circular
+button (a chevron-down ↓ icon) appears at the bottom-right corner of the chat area to let you jump back to the
+latest message. If there are unread messages below the current scroll position, a green badge on this button
+shows the count.
+A date separator (grey pill with the date, e.g., "February 15, 2026") appears in the center of the chat whenever
+the conversation crosses a date boundary as you scroll.
+Jump to first unread: When opening a chat with unread messages, the app jumps directly to the first unread
+message, which is preceded by a centered "X UNREAD MESSAGES" label in a subtle green/grey divider.
+Search in chat: Tapping the search icon in the navigation bar (via the Group Info page or through the long-
+press options) triggers an in-chat search bar. Results are highlighted in the chat; arrows navigate between them.
+2.13 Disappearing Messages Indicator
+When disappearing messages are enabled in a group, a clock/timer icon appears in the chat header next to the
+group name or as part of the navigation subtitle. A banner also appears in the chat confirming who set it and the
+timer duration (24h / 7d / 90d — with newer beta versions also supporting 1h and 12h). Individual messages
+affected by the timer show a small clock icon in their bottom-right corner.
+
+3. THE GROUP INFO PAGE
+Accessed by tapping the group name/avatar in the chat header. This is an information-dense scrollable page.
+3.1 Header Section
+At the very top: a large circular group photo (or the auto-generated member collage) centered on screen,
+approximately 80–90 pt. Tapping it opens a full-screen photo viewer. An edit pencil icon overlaid on the photo
+allows admins (or members with permission) to change it via camera or library.
+Below the photo: the group name in large bold text, center-aligned. Below the name: the creation date and
+creator in grey subtext: "Created by [Name], [Date]".
+3.2 Description
+A section showing the group description. If no description is set, a placeholder prompts to add one. Tapping
+expands to edit (permission-dependent). Multi-line text; supports formatting. Below the description: the group
+link (invite link) can be shown here.
+3.3 Media, Links & Docs Strip
+A horizontally scrollable media strip showing the 8 most recent photos/videos shared in the group, with a
+"Media, Links, and Docs" arrow button to open a full dedicated screen organized in tab sections (Media / Links
+/ Docs / Audio / GIFs).
+3.4 Mute Notifications
+A toggle cell: "Mute Notifications" with a sub-label showing the current mute status ("Always" / "8 hours" /
+etc.). Tapping opens a duration picker.
+3.5 Notifications Settings — "Notify for"
+The Highlights setting introduced in April 2025. A segmented control or picker with two options:
+All messages — get notified for every message
+Highlights only — notified only for @mentions, replies to your messages, and messages from saved
+contacts
+This is a significant group-specific UX addition addressing notification fatigue in large groups.
+3.6 Custom Notifications
+Tapping into this cell allows setting a custom ringtone/alert sound specifically for this group, overriding global
+notification settings. Users can set a specific vibration pattern and notification tone.
+3.7 Disappearing Messages
+A tappable row showing the current disappearing messages timer. Tapping opens a sheet with options: Off / 24
+hours / 7 days / 90 days. Only group admins can set this for the whole group.
+
+3.8 Chat Wallpaper & Theme
+A preview thumbnail of the current wallpaper + color theme. Tapping opens the full theme editor — a color grid
+of ~38 options (8 columns of swatches), each previewing the bubble color; and a wallpaper section with
+WhatsApp's library + "Choose from Camera Roll." This is an area only visible to the current user.
+3.9 Starred Messages
+Shows the count of starred messages in this chat. Tapping navigates to a filtered list of starred messages.
+3.10 Encryption Note
+A green lock icon with text: "Messages are end-to-end encrypted." Tapping opens an informational screen
+explaining WhatsApp's encryption, with a verify-safety-number flow.
+3.11 Members Section
+A section header: [N] Members with a green + icon to add new members (admin or permission-dependent).
+Below that are action rows:
+Add Member — opens a contact picker
+Invite via Link — shows the QR code and copyable invite URL
+Member approval — toggle requiring admin approval for new joiners (if enabled)
+Then the member list itself — each row shows:
+Member's circular avatar (left)
+Name (bold) and phone number (grey subtext)
+Role badges: "Group admin" label in green if they are an admin; the custom group member tag (e.g.,
+"Treasurer") in grey if set
+A chevron or tap zone; tapping opens a mini action sheet: "Message [Name]", "View [Name]'s profile",
+"Make group admin," "Remove from group" (admin-only actions)
+The first entry in the list is always You, followed by admins, then alphabetical by first name.
+3.12 Group Invite Link Section
+Displays the shareable link: https://chat.whatsapp.com/XXXXXXXX
+Buttons: Copy Link / Share Link / QR Code
+Reset Link — immediately invalidates the old link and generates a new one
+Member approval toggle — if on, people who click the link must wait for admin approval before joining
+3.13 Exit and Admin Actions
+Bottom of the page:
+
+Report Group — submits a report to WhatsApp
+Exit Group — confirms before removing you. If you're the only admin, WhatsApp prompts you to either
+assign another admin first or leave without doing so (WhatsApp auto-assigns an admin randomly in the
+latter case)
+Delete Group (only visible to admins, and only if all other members have been removed) — shows a
+confirm dialog; optionally also deletes media from device
+4. MICRO-INTERACTIONS & ANIMATIONS
+Message send animation: When you tap Send, the composed message bubble slides up from the composer
+with a subtle spring animation (scale + position). Since 2025, a smooth "pop-in" transition plays when the
+bubble first appears if it's near the bottom of the chat area.
+Reaction appear animation: When someone reacts to a message, the emoji appears with a small bounce/spring
+scale-up animation from zero, settling into position under the bubble.
+Typing indicator ("..."): When any group member is typing, a three-dot animated bubble appears in the chat
+area above the latest message (left-aligned), with a pulsing animation cycling through the three dots. The header
+subtitle also briefly shows "[Name] is typing..." in grey, cycling if multiple people type simultaneously (e.g.,
+"Alice and 2 others are typing").
+Read tick color transition: The double-tick icon transitions from grey to blue with a subtle color fade when all
+members read a message. No separate animation, just the color shift.
+Swipe-to-reply animation: Dragging a bubble rightward shows a curved reply arrow icon that scales in as you
+drag, with a subtle haptic click when you've dragged far enough to trigger the reply. Releasing snaps the bubble
+back into position.
+Long-press context menu reveal: The bubble briefly scales up very slightly (like a "lift"), the background
+dims, and the context menu cards animate in with a blur + fade. iOS-native spring physics govern the card entry.
+Voice message waveform playback: The waveform bar fills from left to right with the theme color as audio
+plays. The fill animation is frame-accurate to playback position.
+Haptic feedback events:
+Tapping Send → soft UIImpactFeedbackGenerator (.light)
+Triggering reply via swipe → medium impact at threshold
+Long-pressing a bubble → medium impact on menu reveal
+Sending a voice message (record lock) → soft impact
+Tapping a reaction to send → light impact
+Scroll to bottom button fade: The "jump to latest" chevron button fades in with a smooth alpha transition as
+you scroll up, and fades out once near the bottom.
+
+Status bar online indicator: The "X online" subtitle in the header updates in real-time without any visible
+reload — it simply fades the number in/out as members go online or offline.
+Attachment tray: Slides up from the bottom with a spring ease-out animation. Dismisses with a swipe-down or
+tap outside.
+Pinned message banner transition: When a pin is set, the banner animates down into position from the top,
+pushing the chat content area down slightly (no jump, smooth layout shift).
+5. NOTIFICATION EXPERIENCE FROM THE GROUP
+Lock screen / notification center: Group notifications show the group name as the title, and the sender name +
+message preview in the body. Media messages show " 📷  Photo" etc. @Mentions show the full message text
+regardless of notification preview settings, overriding them to ensure visibility.
+Notification grouping: iOS groups all WhatsApp notifications under a single app stack by default. WhatsApp
+uses notification categories to allow per-group notification threads in iOS's Notification Center. The group's
+icon (avatar) appears as the notification thumbnail.
+Notification actions (swipe on lock screen): "Reply" action box appears allowing a quick reply without
+opening the app. "Mark as Read" swipe-action clears the badge.
+Banner alerts: Live-delivery toast banner at the top of screen shows group name + sender + preview. Tapping
+opens directly into that group chat, jumping to the new message.
+6. GROUP CREATION FLOW (UX TOUCHPOINTS)
+From the Chats tab: the compose/pencil icon (top right in navigation bar) opens a new chat screen. The first
+option is "New Group." Steps:
+1. Select participants — a searchable contact list with avatar + name rows. Tapping adds them (green
+checkmark overlay on their avatar). A horizontal scrollable strip above the list shows selected members'
+names as dismissible chips. "Next" button activates once ≥1 member is selected.
+2. Group setup screen — a large circular avatar placeholder with a camera icon (add photo). A text field
+auto-focused for the group name. Below: a "Disappearing messages" toggle (off by default). Below that:
+"Group permissions" row to set messaging and editing rights. A green checkmark FAB in the bottom-right
+creates the group.
+3. Post-creation: The app navigates directly into the new group chat, showing a system message "You
+created group '[name]'" and the E2E encryption notice.
+7. ADMIN CONTROLS (IN-CHAT AND IN GROUP INFO)
+Admins access elevated options throughout:
+
+Edit group info — change name, description, photo, disappearing message timer
+Member management — add/remove members, promote/demote admins, approve join requests
+Group permissions panel (in Group Info → Group Permissions):
+"Edit group info" — Admins only / All members
+"Send messages" — Admins only / All members (broadcast mode)
+"Add members" — Admins only / All members
+"Pin messages" — Admins only / All members
+Member approval toggle — controls whether new joiners via link need admin approval
+Report and block — admins can also remove and report members
+Demoted or non-admin members who tap restricted options see a "Only group admins can [action]" toast at the
+bottom.
+8. ACCESSIBILITY (iOS)
+VoiceOver: All UI elements carry descriptive accessibility labels. Message bubbles read as "[Sender
+name]: [message text]. Sent at [time]. [Read/delivered status]." Reactions are announced as "[emoji]
+reaction from [name]."
+Dynamic Type: Text sizes respect iOS system font scaling across the entire interface — bubbles, names,
+timestamps, all reflow at larger sizes.
+Color blind support (2025+): Pattern-based indicators supplement color-only status signals (e.g.,
+message status ticks include shape differentiation alongside the color change).
+Reduce Motion: When Reduce Motion is enabled in iOS Accessibility settings, WhatsApp suppresses
+spring animations on bubbles and message transitions, using simpler cross-fades instead.
+Larger touch targets: All interactive elements are minimum 44×44 pt per Apple HIG.
+9. DARK MODE
+WhatsApp's dark mode adapts all surfaces:
+Chat list background: near-black ( #111B21)
+Incoming bubbles: dark grey (#202C33)
+Outgoing bubbles: dark green (#005C4B) by default
+Text: white/near-white primary; grey secondary
+System messages: grey, slightly dimmer
+Wallpaper doodles: visible but desaturated to avoid distraction
+
+Status bar: light-content style (white icons)
+Chat themes interact with dark mode by adjusting saturation and lightness of the chosen color to maintain
+readability contrast.
+10. SUMMARY: GROUP-SPECIFIC UX DIFFERENTIATORS VS 1:1 CHATS
+Feature 1:1 Chat Group Chat
+Message preview prefix None "[Sender name]:"
+Sender name in bubble No Yes, colored per contact
+Member role tags No Yes
+Online indicator in header Last seen time "X online" count
+@ mention notification N/A Yes, overrides mute
+Typing indicator Single name "Alice and 2 others…"
+Admin controls N/A Full permission system
+Message send ticks Individual All-read = blue
+Disappearing messages Self-set Admin-controlled
+Polls No Yes
+Voice chat No Yes
+Invite link No Yes
+Events creation 2025 added to 1:1 too Yes
+"Notify for" Highlights No Yes
+Sources: WhatsApp Blog, WABetaInfo, MacRumors, Social Media Today, iGeeksBlog, Zixflow, first-hand
+behavioral observation of the current iOS app (February 2026).

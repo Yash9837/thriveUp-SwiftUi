@@ -7,6 +7,7 @@
 
 import SwiftUI
 import Combine
+import FirebaseAuth
 
 @MainActor
 class FriendsViewModel: ObservableObject {
@@ -194,6 +195,8 @@ class FriendsViewModel: ObservableObject {
     @Published var myStories: [Story] = []
     @Published var viewedStoryIds: Set<String> = [] // Track viewed story IDs
     private let storiesRepository = StoriesRepository()
+    private let chatRepository = ChatRepository()
+    private var storyViewsTask: Task<Void, Never>?
     
     // Grouped stories by user (computed from activeStories)
     var groupedStories: [UserStoryGroup] {
@@ -208,14 +211,23 @@ class FriendsViewModel: ObservableObject {
     // Mark story as viewed
     func markStoryAsViewed(_ storyId: String) {
         viewedStoryIds.insert(storyId)
-        // Persist to UserDefaults
-        UserDefaults.standard.set(Array(viewedStoryIds), forKey: "viewedStoryIds")
+        if let uid = Auth.auth().currentUser?.uid, !uid.isEmpty {
+            Task {
+                try? await chatRepository.markStoryViewedRTDB(viewerUserId: uid, storyId: storyId)
+            }
+        }
     }
     
-    // Load viewed stories from UserDefaults
+    // Load viewed stories from RTDB
     func loadViewedStories() {
-        if let viewed = UserDefaults.standard.array(forKey: "viewedStoryIds") as? [String] {
-            viewedStoryIds = Set(viewed)
+        guard let uid = Auth.auth().currentUser?.uid, !uid.isEmpty else { return }
+        storyViewsTask?.cancel()
+        storyViewsTask = Task {
+            for await viewed in chatRepository.listenStoryViewsRTDB(viewerUserId: uid) {
+                await MainActor.run {
+                    self.viewedStoryIds = viewed
+                }
+            }
         }
     }
     

@@ -144,6 +144,18 @@ class SocialRepository: ObservableObject {
     func deleteUpdate(updateId: String) async throws {
         try await db.collection("updates").document(updateId).delete()
     }
+
+    func updateUpdate(updateId: String, title: String, content: String, category: String?) async throws {
+        var payload: [String: Any] = [
+            "title": title,
+            "content": content,
+            "timestamp": FieldValue.serverTimestamp()
+        ]
+        if let category, !category.isEmpty {
+            payload["category"] = category
+        }
+        try await db.collection("updates").document(updateId).updateData(payload)
+    }
     
     // MARK: - Real-time Listeners
     

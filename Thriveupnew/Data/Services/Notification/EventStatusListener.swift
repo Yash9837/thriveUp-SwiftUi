@@ -40,8 +40,8 @@ class EventStatusListener {
                     if change.type == .modified || change.type == .added {
                         let eventData = change.document.data()
                         
-                        if let eventId = eventData["eventId"] as? String,
-                           let status = eventData["status"] as? String,
+                        let eventId = (eventData["eventId"] as? String) ?? change.document.documentID
+                        if let status = eventData["status"] as? String,
                            let organizerId = eventData["userId"] as? String,
                            status == "accepted" {
                             
@@ -68,6 +68,7 @@ class EventStatusListener {
             let success = await createEventGroupInternal(for: eventId, organizerId: organizerId)
             if success {
                 print("Created group for accepted event: \(eventId)")
+                await ensureEventChatExists(eventId: eventId, organizerId: organizerId)
                 await addRegistrantsToGroup(eventId: eventId)
             } else {
                 print("Failed to create group for event: \(eventId)")
@@ -97,7 +98,11 @@ class EventStatusListener {
                     "chatEnabled": true,
                     "memberCanInvite": false
                 ],
-                "imageURL": data["thumbnailURL"] as? String ?? ""
+                "imageURL": (data["thumbnailURL"] as? String)
+                    ?? (data["imageURL"] as? String)
+                    ?? (data["eventImageURL"] as? String)
+                    ?? (data["imageName"] as? String)
+                    ?? ""
             ]
             
             try await db.collection("eventGroups").document(eventId).setData(groupData)
@@ -166,9 +171,53 @@ class EventStatusListener {
                 .collection("members").document(userId)
                 .setData(memberData)
             
+            // Keep chat participants in sync
+            let userName = userData["name"] as? String ?? "User"
+            let chatSnapshot = try await db.collection("chats")
+                .whereField("eventId", isEqualTo: eventId)
+                .whereField("type", isEqualTo: "group")
+                .limit(to: 1)
+                .getDocuments()
+            if let chatDoc = chatSnapshot.documents.first {
+                try await db.collection("chats").document(chatDoc.documentID).updateData([
+                    "participants": FieldValue.arrayUnion([userId]),
+                    "participantNames": FieldValue.arrayUnion([userName])
+                ])
+            }
+            
             print("Successfully added user \(userId) to event group \(eventId)")
         } catch {
             print("Error adding user to event group: \(error.localizedDescription)")
+        }
+    }
+    
+    private func ensureEventChatExists(eventId: String, organizerId: String) async {
+        do {
+            let existing = try await db.collection("chats")
+                .whereField("eventId", isEqualTo: eventId)
+                .whereField("type", isEqualTo: "group")
+                .limit(to: 1)
+                .getDocuments()
+            if !existing.documents.isEmpty { return }
+            
+            let eventDoc = try await db.collection("events").document(eventId).getDocument()
+            let title = eventDoc.data()?["title"] as? String ?? "Event Group"
+            let image = (eventDoc.data()?["thumbnailURL"] as? String)
+                ?? (eventDoc.data()?["imageURL"] as? String)
+                ?? (eventDoc.data()?["eventImageURL"] as? String)
+                ?? (eventDoc.data()?["imageName"] as? String)
+            
+            let repo = ChatRepository()
+            _ = try await repo.createGroupChat(
+                creatorId: organizerId,
+                participantIds: [],
+                groupName: title,
+                groupImage: image,
+                eventId: eventId,
+                purposeTag: "Event Coordination"
+            )
+        } catch {
+            print("Failed ensuring event chat exists for \(eventId): \(error.localizedDescription)")
         }
     }
     

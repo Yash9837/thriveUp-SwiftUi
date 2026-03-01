@@ -45,13 +45,13 @@ struct SplashScreenView: View {
                 // MARK: - App Title
                 VStack(spacing: 8) {
                     Text("ThriveUp")
-                        .font(.system(size: 52, weight: .bold, design: .serif)) // Serif Font
+                        .font(.system(size: 52, weight: .bold, design: .default))
                         .foregroundStyle(.white)
                         .tracking(2)
                         .shadow(color: .black.opacity(0.1), radius: 2, x: 0, y: 2)
                     
                     Text("Connect. Engage. Thrive.")
-                        .font(.system(size: 16, weight: .medium, design: .serif)) // Serif Font
+                        .font(.system(size: 16, weight: .medium, design: .default))
                         .foregroundStyle(.white.opacity(0.9))
 //                        .italic()
                         .tracking(1)

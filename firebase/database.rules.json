@@ -1,0 +1,85 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "chat_list_state": {
+      "$userId": {
+        ".read": "auth != null && auth.uid == $userId",
+        ".write": "auth != null && auth.uid == $userId",
+        "$chatId": {
+          ".validate": "newData.hasChildren(['updatedAt'])"
+        }
+      }
+    },
+    "chat_unread": {
+      "$userId": {
+        ".read": "auth != null && auth.uid == $userId",
+        ".write": "auth != null && auth.uid == $userId"
+      }
+    },
+    "chat_summary": {
+      "$userId": {
+        ".read": "auth != null && auth.uid == $userId",
+        "$chatId": {
+          ".write": "auth != null"
+        }
+      }
+    },
+    "presence": {
+      "$userId": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid == $userId"
+      }
+    },
+    "chat_typing": {
+      "$chatId": {
+        ".read": "auth != null",
+        "$userId": {
+          ".write": "auth != null && auth.uid == $userId"
+        }
+      }
+    },
+    "chat_receipts": {
+      "$chatId": {
+        ".read": "auth != null",
+        "$messageId": {
+          "$userId": {
+            ".write": "auth != null && auth.uid == $userId"
+          }
+        }
+      }
+    },
+    "event_updates": {
+      "$eventId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    "event_update_reads": {
+      "$userId": {
+        ".read": "auth != null && auth.uid == $userId",
+        ".write": "auth != null && auth.uid == $userId"
+      }
+    },
+    "chat_uploads": {
+      "$chatId": {
+        "$senderId": {
+          ".read": "auth != null && auth.uid == $senderId",
+          ".write": "auth != null && auth.uid == $senderId"
+        }
+      }
+    },
+    "chat_drafts": {
+      "$userId": {
+        ".read": "auth != null && auth.uid == $userId",
+        ".write": "auth != null && auth.uid == $userId"
+      }
+    },
+    "story_views": {
+      "$viewerUserId": {
+        ".read": "auth != null && auth.uid == $viewerUserId",
+        ".write": "auth != null && auth.uid == $viewerUserId"
+      }
+    }
+  }
+}

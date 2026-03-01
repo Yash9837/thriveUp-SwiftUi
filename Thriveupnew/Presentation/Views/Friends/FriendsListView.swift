@@ -106,7 +106,7 @@ struct FriendsListView: View {
             .navigationBarHidden(true)
             .navigationDestination(isPresented: $showChat) {
                 if let chatId = chatId, let friend = selectedFriend {
-                    ChatDetailView(
+                    ChatDetailScreenV2(
                         chatId: chatId,
                         otherUserId: friend.friendId,
                         otherUserName: friend.friendName,
@@ -383,4 +383,3 @@ struct FriendProfileSheetView: View {
     FriendsListView()
         .environmentObject(AuthViewModel())
 }
-

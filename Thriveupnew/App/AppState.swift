@@ -10,6 +10,13 @@ import FirebaseAuth
 import FirebaseFirestore
 import Combine
 
+enum AttachmentAutoDownloadLevel: String, CaseIterable {
+    case none
+    case photos
+    case photosAndAudio
+    case all
+}
+
 @MainActor
 class AppState: ObservableObject {
     static let shared = AppState()
@@ -28,17 +35,22 @@ class AppState: ObservableObject {
     // MARK: - Navigation State
     @Published var selectedTab: Int = 0
     @Published var selectedPeopleSegment: Int = 0
+    @Published var autoDownloadMobile: AttachmentAutoDownloadLevel = .photos
+    @Published var autoDownloadWiFi: AttachmentAutoDownloadLevel = .photosAndAudio
+    @Published var autoDownloadRoaming: AttachmentAutoDownloadLevel = .none
     
     // MARK: - Private Properties
     
     private var authStateListener: AuthStateDidChangeListenerHandle?
     private var cancellables = Set<AnyCancellable>()
     private let db = Firestore.firestore()
+    private var tabOverlayHiddenSources = Set<String>()
     
     // MARK: - Initialization
     
     private init() {
         checkOnboardingStatus()
+        loadAttachmentAutoDownloadPolicy()
         // Auth is handled by AuthViewModel, not AppState
     }
     
@@ -131,6 +143,45 @@ class AppState: ObservableObject {
     func setColorScheme(_ scheme: ColorScheme?) {
         colorScheme = scheme
         UserDefaults.standard.set(scheme == .dark, forKey: "isDarkMode")
+    }
+
+    func setTabOverlayHidden(_ hidden: Bool, source: String) {
+        if hidden {
+            tabOverlayHiddenSources.insert(source)
+        } else {
+            tabOverlayHiddenSources.remove(source)
+        }
+        isTabOverlayHidden = !tabOverlayHiddenSources.isEmpty
+    }
+
+    func resetTabOverlayVisibility(source: String) {
+        tabOverlayHiddenSources.removeAll()
+        isTabOverlayHidden = false
+    }
+
+    func setAttachmentAutoDownloadPolicy(
+        mobile: AttachmentAutoDownloadLevel? = nil,
+        wifi: AttachmentAutoDownloadLevel? = nil,
+        roaming: AttachmentAutoDownloadLevel? = nil
+    ) {
+        if let mobile {
+            autoDownloadMobile = mobile
+            UserDefaults.standard.set(mobile.rawValue, forKey: "chat_auto_download_mobile")
+        }
+        if let wifi {
+            autoDownloadWiFi = wifi
+            UserDefaults.standard.set(wifi.rawValue, forKey: "chat_auto_download_wifi")
+        }
+        if let roaming {
+            autoDownloadRoaming = roaming
+            UserDefaults.standard.set(roaming.rawValue, forKey: "chat_auto_download_roaming")
+        }
+    }
+
+    private func loadAttachmentAutoDownloadPolicy() {
+        autoDownloadMobile = AttachmentAutoDownloadLevel(rawValue: UserDefaults.standard.string(forKey: "chat_auto_download_mobile") ?? "") ?? .photos
+        autoDownloadWiFi = AttachmentAutoDownloadLevel(rawValue: UserDefaults.standard.string(forKey: "chat_auto_download_wifi") ?? "") ?? .photosAndAudio
+        autoDownloadRoaming = AttachmentAutoDownloadLevel(rawValue: UserDefaults.standard.string(forKey: "chat_auto_download_roaming") ?? "") ?? .none
     }
     
     deinit {

@@ -274,13 +274,22 @@ struct UserModel: Codable, Identifiable, Equatable {
         print("📄 UserModel.fromFirestore - Document ID: \(document.documentID)")
         print("📄 Raw data keys: \(data.keys.sorted())")
         
-        // Check for required fields
-        guard let name = data["name"] as? String, !name.isEmpty else {
+        // Check for required fields with legacy fallbacks
+        let name = (data["name"] as? String)
+            ?? (data["userName"] as? String)
+            ?? (data["username"] as? String)
+            ?? (data["fullName"] as? String)
+            ?? ""
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             print("❌ UserModel.fromFirestore: Missing or empty 'name' field")
             return nil
         }
         
-        guard let email = data["email"] as? String, !email.isEmpty else {
+        let email = (data["email"] as? String)
+            ?? (data["collegeEmail"] as? String)
+            ?? (data["personalEmail"] as? String)
+            ?? ""
+        guard !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             print("❌ UserModel.fromFirestore: Missing or empty 'email' field")
             return nil
         }

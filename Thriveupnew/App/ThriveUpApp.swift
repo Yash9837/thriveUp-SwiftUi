@@ -16,8 +16,17 @@ struct ThriveUpApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     
     init() {
-        // Configure Firebase
-        FirebaseApp.configure()
+        // Configure Firebase with explicit RTDB URL (plist may not include DATABASE_URL).
+        if FirebaseApp.app() == nil {
+            if var options = FirebaseOptions.defaultOptions() {
+                if options.databaseURL == nil || options.databaseURL?.isEmpty == true {
+                    options.databaseURL = "https://thriveup-6e533-default-rtdb.firebaseio.com"
+                }
+                FirebaseApp.configure(options: options)
+            } else {
+                FirebaseApp.configure()
+            }
+        }
         
         // Configure app appearance
         configureAppearance()

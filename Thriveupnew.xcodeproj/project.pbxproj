@@ -291,12 +291,18 @@
 				DEVELOPMENT_TEAM = UGXU32K62F;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Allow camera access to capture and send photos in chat.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Allow location access to share your current location in chat.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "We want to use your microphone so that we can enable real time voice based features";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Allow saving and sending selected photos in chat.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Allow photo library access to pick and send images in chat.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "We use speech recognition to convert your voice into message text.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 26;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -324,12 +330,18 @@
 				DEVELOPMENT_TEAM = UGXU32K62F;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Allow camera access to capture and send photos in chat.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Allow location access to share your current location in chat.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "We want to use your microphone so that we can enable real time voice based features";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Allow saving and sending selected photos in chat.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Allow photo library access to pick and send images in chat.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "We use speech recognition to convert your voice into message text.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 26;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

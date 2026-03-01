@@ -132,7 +132,7 @@ struct ChatListView: View {
         let currentUserId = authViewModel.currentUser?.id ?? ""
         let otherUserId = chat.participantIds.first(where: { $0 != currentUserId }) ?? ""
         
-        return ChatDetailView(
+        return ChatDetailScreenV2(
             chatId: chat.id,
             otherUserId: otherUserId,
             otherUserName: chat.otherParticipantName(currentUserId: currentUserId),

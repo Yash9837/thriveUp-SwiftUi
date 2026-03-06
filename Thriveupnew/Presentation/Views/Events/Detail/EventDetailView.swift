@@ -36,27 +36,34 @@ struct EventDetailView: View {
     
     var body: some View {
         NavigationStack {
-            ZStack {
-                backgroundLayer
+            GeometryReader { proxy in
+                let screenSize = proxy.size
                 
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 0) {
-                        heroSection
-                        contentSection
+                ZStack {
+                    backgroundLayer
+                    
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 0) {
+                            heroSection(screenSize: screenSize)
+                                .frame(maxWidth: screenSize.width)
+                            contentSection
+                                .frame(maxWidth: screenSize.width)
+                        }
+                    }
+                    .ignoresSafeArea(edges: .top)
+                    
+                    stickyHeader
+                    
+                    VStack {
+                        Spacer()
+                        actionButton
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, 20)
+                            .offset(y: animateEntry ? 0 : 100)
+                            .opacity(animateEntry ? 1 : 0)
                     }
                 }
-                .ignoresSafeArea(edges: .top)
-                
-                stickyHeader
-                
-                VStack {
-                    Spacer()
-                    actionButton
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 20)
-                        .offset(y: animateEntry ? 0 : 100)
-                        .opacity(animateEntry ? 1 : 0)
-                }
+                .frame(width: screenSize.width, height: screenSize.height, alignment: .top)
             }
             .navigationBarHidden(true)
             .sheet(isPresented: $showRegistration) {
@@ -125,39 +132,29 @@ struct EventDetailView: View {
         .ignoresSafeArea()
     }
     
-    private var heroSection: some View {
-        ZStack(alignment: .bottomLeading) {
-            ZStack {
-                if let url = URL(string: event.imageName), url.scheme != nil {
-                    AsyncImage(url: url) { image in
-                        image
-                            .resizable()
-                            .scaledToFill()
-                    } placeholder: {
-                        Rectangle().fill(Color.gray.opacity(0.12))
-                    }
-                } else {
-                    Image(event.imageName)
-                        .resizable()
-                        .scaledToFill()
-                }
-                
-                LinearGradient(
-                    colors: [.black.opacity(0.88), .black.opacity(0.35), .clear],
-                    startPoint: .bottom,
-                    endPoint: .top
-                )
-            }
-            .contentShape(Rectangle())
-            .onTapGesture {
-                showPosterFullscreen = true
-            }
+    private func heroSection(screenSize: CGSize) -> some View {
+        let heroHeight = heroHeight(for: screenSize)
+        
+        return ZStack(alignment: .bottomLeading) {
+            Color.black
+            
+            heroImageLayer(heroWidth: screenSize.width, heroHeight: heroHeight)
+                .contentShape(Rectangle())
+                .onTapGesture { showPosterFullscreen = true }
+                .frame(maxWidth: .infinity, maxHeight: heroHeight, alignment: .center)
+            
+            LinearGradient(
+                colors: [.black.opacity(0.88), .black.opacity(0.35), .clear],
+                startPoint: .bottom,
+                endPoint: .top
+            )
+            .allowsHitTesting(false)
             
             VStack(alignment: .leading, spacing: 12) {
                 sectionBadge(event.category.uppercased(), isHero: true)
                 
                 Text(event.title)
-                    .font(.system(size: 34, weight: .black))
+                    .font(.system(size: 28, weight: .black))
                     .foregroundStyle(.white)
                     .lineLimit(3)
                     .shadow(color: .black.opacity(0.35), radius: 12, x: 0, y: 5)
@@ -177,10 +174,11 @@ struct EventDetailView: View {
                 }
             }
             .padding(.horizontal, 22)
-            .padding(.bottom, 88)
+            .padding(.bottom, 44)
             .allowsHitTesting(false)
         }
-        .frame(height: 470)
+        .frame(maxWidth: .infinity)
+        .frame(height: heroHeight)
         .clipped()
         .overlay(alignment: .top) {
             heroControls
@@ -188,7 +186,7 @@ struct EventDetailView: View {
         .overlay(alignment: .bottom) {
             heroStatsStrip
                 .padding(.horizontal, 20)
-                .offset(y: 34)
+                .offset(y: 14)
         }
         .background(
             GeometryReader { proxy in
@@ -198,6 +196,34 @@ struct EventDetailView: View {
                 )
             }
         )
+    }
+    
+    @ViewBuilder
+    private func heroImageLayer(heroWidth: CGFloat, heroHeight: CGFloat) -> some View {
+        if let url = URL(string: event.imageName), url.scheme != nil {
+            AsyncImage(url: url) { image in
+                image
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: heroWidth * 0.95, maxHeight: heroHeight)
+                    .clipped()
+            } placeholder: {
+                Rectangle().fill(Color.gray.opacity(0.12))
+                    .frame(width: heroWidth, height: heroHeight)
+            }
+        } else {
+            Image(event.imageName)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: heroWidth * 0.95, maxHeight: heroHeight)
+                .clipped()
+        }
+    }
+    
+    private func heroHeight(for size: CGSize) -> CGFloat {
+        // Use min dimension so landscape devices don't overshoot height; clamp for consistency.
+        let base = min(size.width, size.height) * 0.8
+        return min(max(base, 340), 520)
     }
     
     private var heroControls: some View {
@@ -269,7 +295,7 @@ struct EventDetailView: View {
             organizerAndLocationCards
             Spacer(minLength: 120)
         }
-        .padding(.top, 56)
+        .padding(.top, 32)
         .padding(.horizontal, 16)
         .offset(y: animateEntry ? 0 : 45)
         .opacity(animateEntry ? 1 : 0)
@@ -733,7 +759,7 @@ struct EventDetailView: View {
                         .clipShape(Circle())
                 }
             }
-            .padding(24)
+            .padding(18)
             .background(
                 isAlreadyRegistered
                 ? LinearGradient(

@@ -2,7 +2,13 @@
 //  EventRegistrationFormView.swift
 //  ThriveUp
 //
-//  "Quirky & Lively" Premium Redesign - CreateEventView Style
+//  Registration flow matched to the new auth/event aesthetic:
+//    • Sticky top header with close + two-line heading
+//    • Compact event preview card
+//    • Capsule pill inputs for every field
+//    • Inline-expanding year selector with radio rows
+//    • Sticky orange-gradient capsule "Register Now" CTA
+//    • Refreshed success popup with QR + ticket info
 //
 
 import SwiftUI
@@ -12,9 +18,9 @@ struct EventRegistrationFormView: View {
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var authViewModel: AuthViewModel
     @StateObject private var registrationRepository = RegistrationRepository()
-    
+
     let event: EventModel
-    
+
     // Form fields
     @State private var fullName: String = ""
     @State private var collegeEmailID: String = ""
@@ -29,12 +35,12 @@ struct EventRegistrationFormView: View {
     @State private var facultyAdvisor: String = ""
     @State private var faNumber: String = ""
     @State private var notes: String = ""
-    
-    // Year of Study Picker
+
+    // UI
     @State private var isYearExpanded = false
-    let yearOptions = ["1st Year", "2nd Year", "3rd Year", "4th Year", "5th Year", "Alumni"]
-    
-    // UI State
+    private let yearOptions = ["1st Year", "2nd Year", "3rd Year", "4th Year", "5th Year", "Alumni"]
+
+    // Status
     @State private var isSubmitting = false
     @State private var showQRCodePopup = false
     @State private var showErrorAlert = false
@@ -42,473 +48,639 @@ struct EventRegistrationFormView: View {
     @State private var generatedTicketId: String?
     @State private var generatedQRCode: String?
     @State private var animateEntry = false
-    
-    var isFormValid: Bool {
-        !fullName.isEmpty && 
-        !collegeEmailID.isEmpty && collegeEmailID.contains("@") && 
+
+    // Focus
+    @FocusState private var focusedField: Field?
+    enum Field: Hashable {
+        case name, phone, personalEmail, regNo, dept, course, section, spec, faculty, notes
+    }
+
+    private var isFormValid: Bool {
+        !fullName.isEmpty &&
+        !collegeEmailID.isEmpty && collegeEmailID.contains("@") &&
         !contactNumber.isEmpty &&
         !registrationNo.isEmpty &&
         !department.isEmpty &&
         !yearOfStudy.isEmpty
     }
-    
+
     var body: some View {
         ZStack {
-            // MARK: - Background
-            Color(uiColor: .systemGroupedBackground)
-                .ignoresSafeArea()
-            
+            Color.white.ignoresSafeArea()
+
             VStack(spacing: 0) {
+                // Sticky top
+                topBar
+                    .padding(.horizontal, 24)
+                    .padding(.top, 8)
+                    .padding(.bottom, 16)
+                    .background(Color.white)
+
+                // Scrollable form
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 32) {
-                        
-                        // 1. HEADER (CreateEventView Style)
-                        headerSection
-                            .offset(y: animateEntry ? 0 : -20)
-                            .opacity(animateEntry ? 1 : 0)
-                        
-                        // 2. EVENT HERO CARD
-                        eventHeroCard
-                            .offset(y: animateEntry ? 0 : 20)
-                            .opacity(animateEntry ? 1 : 0)
-                        
-                        // 3. YOUR NAME (Big Title Style)
-                        nameSection
-                            .offset(y: animateEntry ? 0 : 30)
-                            .opacity(animateEntry ? 1 : 0)
-                        
-                        // 4. CONTACT DETAILS (White Card)
-                        contactSection
-                            .offset(y: animateEntry ? 0 : 40)
-                            .opacity(animateEntry ? 1 : 0)
-                        
-                        // 5. YEAR (Expanding Black Card)
-                        yearSection
-                            .offset(y: animateEntry ? 0 : 50)
-                            .opacity(animateEntry ? 1 : 0)
-                        
-                        // 6. ACADEMIC INFO (White Card)
+                    VStack(spacing: 18) {
+                        eventPreviewCard
+                        personalSection
                         academicSection
-                            .offset(y: animateEntry ? 0 : 60)
-                            .opacity(animateEntry ? 1 : 0)
-                        
-                        // 7. NOTES (Optional)
+                        yearSection
                         notesSection
-                            .offset(y: animateEntry ? 0 : 70)
-                            .opacity(animateEntry ? 1 : 0)
-                        
-                        // 8. REGISTER BUTTON
-                        registerButton
-                            .offset(y: animateEntry ? 0 : 80)
-                            .opacity(animateEntry ? 1 : 0)
-                            .padding(.bottom, 60)
+
+                        Color.clear.frame(height: 16)
                     }
-                    .padding(.top, 20)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 4)
+                    .padding(.bottom, 24)
                 }
+
+                // Sticky bottom CTA
+                bottomBar
+                    .padding(.horizontal, 24)
+                    .padding(.top, 12)
+                    .padding(.bottom, 18)
+                    .background(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0), Color.white],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
             }
-            
-            // MARK: - Success Popup
+
+            // Success popup
             if showQRCodePopup {
                 successPopup
+                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
             }
         }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .onAppear {
             prefillFromUserProfile()
-            withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) {
+            withAnimation(.spring(response: 0.65, dampingFraction: 0.8).delay(0.05)) {
                 animateEntry = true
             }
         }
         .alert("Registration Failed", isPresented: $showErrorAlert) {
-            Button("OK") {}
+            Button("OK") { }
         } message: {
             Text(errorMessage)
         }
     }
-    
-    // MARK: - Header Section (CreateEventView Style)
-    
-    private var headerSection: some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: -5) {
-                Text("Event")
-                    .font(.system(size: 20, weight: .black))
-                    .foregroundStyle(.secondary)
-                    .tracking(2)
-                    .opacity(0.8)
-                Text("Registration")
-                    .font(.system(size: 42, weight: .black))
-                    .foregroundStyle(
-                        LinearGradient(colors: [.primary, .primary.opacity(0.8)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    )
-            }
-            Spacer()
-            
-            // Close Button (Red Capsule)
-            Button {
-                let generator = UIImpactFeedbackGenerator(style: .medium)
-                generator.impactOccurred()
-                dismiss()
-            } label: {
-                HStack(spacing: 4) {
+
+    // MARK: - Top bar (close + heading)
+
+    private var topBar: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Button {
+                    let g = UIImpactFeedbackGenerator(style: .light)
+                    g.impactOccurred()
+                    dismiss()
+                } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 14, weight: .bold))
-                    Text("CLOSE")
-                        .font(.system(size: 14, weight: .heavy))
+                        .foregroundStyle(Color.black)
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(Color(uiColor: .systemGray6)))
                 }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(Color.red)
-                .clipShape(Capsule())
-                .shadow(color: .red.opacity(0.4), radius: 8, x: 0, y: 4)
+                .buttonStyle(.plain)
+
+                Spacer()
+
+                HStack(spacing: 4) {
+                    Image(systemName: "ticket.fill")
+                        .font(.system(size: 9, weight: .black))
+                    Text("REGISTRATION")
+                        .font(.system(size: 10, weight: .heavy))
+                        .tracking(1.5)
+                }
+                .foregroundStyle(Color.thriveOrange)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Color.thriveOrange.opacity(0.10)))
             }
+
+            // Two-line heading
+            VStack(alignment: .leading, spacing: -2) {
+                Text("Lock in your")
+                    .font(.system(size: 28, weight: .heavy))
+                    .foregroundStyle(Color.black)
+                Text("spot.")
+                    .font(.system(size: 28, weight: .heavy))
+                    .foregroundStyle(Color.thriveOrange)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Text("Just a few quick details and you're in.")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Color.black.opacity(0.55))
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 20)
     }
-    
-    // MARK: - Event Hero Card
-    
-    private var eventHeroCard: some View {
-        HStack(spacing: 16) {
-            AsyncImage(url: URL(string: event.imageName)) { image in
-                image.resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .frame(width: 80, height: 80)
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
-            } placeholder: {
-                RoundedRectangle(cornerRadius: 20)
-                    .fill(Color.gray.opacity(0.1))
-                    .frame(width: 80, height: 80)
+
+    // MARK: - Event preview card
+
+    private var eventPreviewCard: some View {
+        HStack(spacing: 12) {
+            // Image thumb
+            Group {
+                if let url = URL(string: event.imageName), url.scheme != nil {
+                    AsyncImage(url: url) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        eventThumbPlaceholder
+                    }
+                } else {
+                    Image(event.imageName)
+                        .resizable()
+                        .scaledToFill()
+                }
             }
-            
-            VStack(alignment: .leading, spacing: 6) {
+            .frame(width: 64, height: 64)
+            .clipped()
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 4) {
                 Text(event.title)
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 14, weight: .heavy))
+                    .foregroundStyle(Color.black)
                     .lineLimit(2)
-                
-                HStack(spacing: 12) {
-                    Label(event.date, systemImage: "calendar")
-                    Label(event.time, systemImage: "clock")
+
+                HStack(spacing: 8) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "calendar")
+                            .font(.system(size: 9, weight: .heavy))
+                        Text(event.date)
+                            .font(.system(size: 11, weight: .heavy))
+                    }
+                    HStack(spacing: 3) {
+                        Image(systemName: "clock")
+                            .font(.system(size: 9, weight: .heavy))
+                        Text(event.time)
+                            .font(.system(size: 11, weight: .heavy))
+                    }
                 }
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.thriveOrange)
             }
-            
-            Spacer()
+
+            Spacer(minLength: 0)
         }
-        .padding(20)
-        .background(Color.white)
-        .clipShape(RoundedRectangle(cornerRadius: 28))
-        .shadow(color: Color.black.opacity(0.05), radius: 15, x: 0, y: 8)
-        .padding(.horizontal, 20)
+        .padding(12)
+        .background(unifiedCardBackground)
     }
-    
-    // MARK: - Name Section (Big Title Style)
-    
-    private var nameSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            TextField("Your Full Name", text: $fullName)
-                .font(.system(size: 36, weight: .black))
-                .kerning(-1)
-                .submitLabel(.next)
-                .tint(.primary)
-                .autocapitalization(.words)
-            
-            Rectangle()
-                .fill(fullName.isEmpty ? Color.gray.opacity(0.2) : Color.thriveOrange)
-                .frame(height: 4)
+
+    private var eventThumbPlaceholder: some View {
+        ZStack {
+            LinearGradient(
+                colors: [Color.thriveOrange.opacity(0.20), Color.thriveOrange.opacity(0.06)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            Image(systemName: "calendar")
+                .font(.system(size: 24, weight: .black))
+                .foregroundStyle(Color.thriveOrange.opacity(0.45))
         }
-        .padding(.horizontal, 28)
     }
-    
-    // MARK: - Contact Section (White Card)
-    
-    private var contactSection: some View {
+
+    // MARK: - Personal section
+
+    private var personalSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("CONTACT")
-                .font(.caption).fontWeight(.black).foregroundStyle(.secondary).tracking(1)
-                .padding(.leading, 8)
-            
-            VStack(spacing: 16) {
-                FormInputRow(icon: "phone.fill", title: "Phone", text: $contactNumber, placeholder: "10-digit number", keyboardType: .phonePad)
-                
-                Divider().padding(.horizontal)
-                
-                FormInputRow(icon: "envelope.fill", title: "College Email", text: $collegeEmailID, placeholder: "student@college.edu", isDisabled: true)
-                
-                Divider().padding(.horizontal)
-                
-                FormInputRow(icon: "envelope", title: "Personal Email", text: $personalEmailID, placeholder: "Optional")
+            sectionHeader(title: "PERSONAL", icon: "person.fill")
+
+            VStack(spacing: 10) {
+                pillInput(
+                    icon: "person",
+                    placeholder: "Full name",
+                    text: $fullName,
+                    field: .name,
+                    contentType: .name,
+                    keyboardType: .default
+                ) { focusedField = .phone }
+
+                pillInput(
+                    icon: "envelope",
+                    placeholder: "College email",
+                    text: $collegeEmailID,
+                    field: nil,
+                    contentType: .emailAddress,
+                    keyboardType: .emailAddress,
+                    isDisabled: true
+                )
+
+                pillInput(
+                    icon: "phone",
+                    placeholder: "Phone number",
+                    text: $contactNumber,
+                    field: .phone,
+                    contentType: .telephoneNumber,
+                    keyboardType: .phonePad
+                ) { focusedField = .personalEmail }
+
+                pillInput(
+                    icon: "envelope.open",
+                    placeholder: "Personal email (optional)",
+                    text: $personalEmailID,
+                    field: .personalEmail,
+                    contentType: .emailAddress,
+                    keyboardType: .emailAddress
+                ) { focusedField = .regNo }
             }
-            .padding(20)
-            .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: 24))
-            .shadow(color: Color.black.opacity(0.03), radius: 10, x: 0, y: 5)
         }
-        .padding(.horizontal, 20)
     }
-    
-    // MARK: - Year Section (Expanding Black Card)
-    
+
+    // MARK: - Academic section
+
+    private var academicSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeader(title: "ACADEMIC", icon: "graduationcap.fill")
+
+            VStack(spacing: 10) {
+                pillInput(
+                    icon: "number",
+                    placeholder: "Registration number",
+                    text: $registrationNo,
+                    field: .regNo
+                ) { focusedField = .dept }
+
+                HStack(spacing: 10) {
+                    pillInput(
+                        icon: "building.2",
+                        placeholder: "Dept",
+                        text: $department,
+                        field: .dept
+                    ) { focusedField = .course }
+
+                    pillInput(
+                        icon: "books.vertical",
+                        placeholder: "Course",
+                        text: $course,
+                        field: .course
+                    ) { focusedField = .section }
+                }
+
+                HStack(spacing: 10) {
+                    pillInput(
+                        icon: "rectangle.split.3x1",
+                        placeholder: "Section",
+                        text: $section,
+                        field: .section
+                    ) { focusedField = .spec }
+
+                    pillInput(
+                        icon: "sparkles",
+                        placeholder: "Spec.",
+                        text: $specialization,
+                        field: .spec
+                    ) { focusedField = .faculty }
+                }
+
+                pillInput(
+                    icon: "person.text.rectangle",
+                    placeholder: "Faculty advisor (optional)",
+                    text: $facultyAdvisor,
+                    field: .faculty
+                )
+            }
+        }
+    }
+
+    // MARK: - Year selector
+
     private var yearSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("YEAR OF STUDY")
-                .font(.caption).fontWeight(.black).foregroundStyle(.secondary).tracking(1)
-                .padding(.horizontal, 24)
-            
-            VStack(alignment: .leading, spacing: 0) {
-                // Header (Click to Toggle)
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeader(title: "YEAR OF STUDY", icon: "calendar.circle.fill")
+
+            VStack(spacing: 0) {
                 Button {
-                    let generator = UIImpactFeedbackGenerator(style: .medium)
-                    generator.impactOccurred()
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
+                    let g = UIImpactFeedbackGenerator(style: .light)
+                    g.impactOccurred()
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                         isYearExpanded.toggle()
                     }
                 } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("SELECTED")
-                                .font(.system(size: 10, weight: .heavy))
-                                .tracking(1)
-                                .foregroundStyle(.white.opacity(0.6))
-                            
-                            Text(yearOfStudy.isEmpty ? "TAP TO SELECT" : yearOfStudy.uppercased())
-                                .font(.system(size: 20, weight: .black))
-                                .foregroundStyle(.white)
-                        }
-                        
+                    HStack(spacing: 12) {
+                        Image(systemName: "calendar")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Color.black.opacity(0.55))
+                            .frame(width: 22)
+
+                        Text(yearOfStudy.isEmpty ? "Select year" : yearOfStudy)
+                            .font(.system(size: 16, weight: yearOfStudy.isEmpty ? .medium : .bold))
+                            .foregroundStyle(yearOfStudy.isEmpty ? Color.secondary : Color.black)
+
                         Spacer()
-                        
-                        Image(systemName: "chevron.down.circle.fill")
-                            .font(.system(size: 24, weight: .bold))
-                            .foregroundStyle(.white)
+
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(Color.black.opacity(0.55))
                             .rotationEffect(.degrees(isYearExpanded ? 180 : 0))
                     }
-                    .padding(24)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 16)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(PlainButtonStyle())
-                
-                // Expanded Options
+                .buttonStyle(.plain)
+
                 if isYearExpanded {
+                    Divider().padding(.horizontal, 18)
+
                     VStack(spacing: 0) {
-                        Divider().background(Color.white.opacity(0.15)).padding(.horizontal, 20)
-                        
-                        VStack(alignment: .leading, spacing: 8) {
-                            ForEach(yearOptions, id: \.self) { year in
-                                Button {
-                                    let generator = UIImpactFeedbackGenerator(style: .light)
-                                    generator.impactOccurred()
-                                    yearOfStudy = year
-                                    withAnimation { isYearExpanded = false }
-                                } label: {
-                                    HStack {
-                                        Text(year)
-                                            .font(.system(size: 16, weight: .medium))
-                                            .foregroundStyle(yearOfStudy == year ? .white : .white.opacity(0.7))
-                                        Spacer()
-                                        if yearOfStudy == year {
-                                            Image(systemName: "checkmark")
-                                                .foregroundStyle(Color.green)
-                                        }
-                                    }
-                                    .padding(.vertical, 12)
-                                    .padding(.horizontal, 24)
+                        ForEach(yearOptions, id: \.self) { year in
+                            Button {
+                                let g = UIImpactFeedbackGenerator(style: .light)
+                                g.impactOccurred()
+                                yearOfStudy = year
+                                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                                    isYearExpanded = false
                                 }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: yearOfStudy == year ? "circle.inset.filled" : "circle")
+                                        .font(.system(size: 16, weight: .bold))
+                                        .foregroundStyle(yearOfStudy == year ? Color.thriveOrange : Color.black.opacity(0.25))
+
+                                    Text(year)
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(yearOfStudy == year ? Color.thriveOrange : Color.black.opacity(0.85))
+
+                                    Spacer()
+                                }
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 12)
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
                         }
-                        .padding(.vertical, 8)
                     }
+                    .padding(.vertical, 6)
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
             .background(
-                LinearGradient(colors: [Color(white: 0.15), .black], startPoint: .topLeading, endPoint: .bottomTrailing)
+                RoundedRectangle(cornerRadius: isYearExpanded ? 24 : 28, style: .continuous)
+                    .fill(Color(uiColor: .systemBackground))
             )
-            .clipShape(RoundedRectangle(cornerRadius: 24))
-            .shadow(color: Color.black.opacity(0.15), radius: 10, x: 0, y: 5)
+            .overlay(
+                RoundedRectangle(cornerRadius: isYearExpanded ? 24 : 28, style: .continuous)
+                    .stroke(yearOfStudy.isEmpty ? Color.black.opacity(0.10) : Color.thriveOrange.opacity(0.4), lineWidth: 1)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: isYearExpanded ? 24 : 28, style: .continuous))
         }
-        .padding(.horizontal, 20)
     }
-    
-    // MARK: - Academic Section (White Card)
-    
-    private var academicSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("ACADEMIC INFO")
-                .font(.caption).fontWeight(.black).foregroundStyle(.secondary).tracking(1)
-                .padding(.leading, 8)
-            
-            VStack(spacing: 16) {
-                FormInputRow(icon: "number", title: "Reg. No.", text: $registrationNo, placeholder: "RA2211...")
-                
-                Divider().padding(.horizontal)
-                
-                HStack(spacing: 12) {
-                    FormInputRowCompact(title: "Dept", text: $department, placeholder: "CSE")
-                    FormInputRowCompact(title: "Course", text: $course, placeholder: "B.Tech")
-                }
-                
-                Divider().padding(.horizontal)
-                
-                HStack(spacing: 12) {
-                    FormInputRowCompact(title: "Section", text: $section, placeholder: "A1")
-                    FormInputRowCompact(title: "Spec.", text: $specialization, placeholder: "AI/ML")
-                }
-                
-                Divider().padding(.horizontal)
-                
-                FormInputRow(icon: "person.bust", title: "Faculty Advisor", text: $facultyAdvisor, placeholder: "Optional")
-            }
-            .padding(20)
-            .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: 24))
-            .shadow(color: Color.black.opacity(0.03), radius: 10, x: 0, y: 5)
-        }
-        .padding(.horizontal, 20)
-    }
-    
-    // MARK: - Notes Section
-    
+
+    // MARK: - Notes section
+
     private var notesSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("NOTES (OPTIONAL)")
-                .font(.caption).fontWeight(.black).foregroundStyle(.secondary).tracking(1)
-                .padding(.leading, 8)
-            
+            sectionHeader(title: "NOTES (OPTIONAL)", icon: "text.bubble.fill")
+
             ZStack(alignment: .topLeading) {
                 if notes.isEmpty {
-                    Text("Any dietary restrictions, accessibility needs, or questions?")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(.gray.opacity(0.5))
+                    Text("Dietary restrictions, accessibility needs, questions…")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Color.black.opacity(0.35))
                         .padding(.top, 16)
-                        .padding(.leading, 20)
+                        .padding(.leading, 18)
                 }
                 TextEditor(text: $notes)
-                    .font(.system(size: 16, weight: .medium))
-                    .frame(minHeight: 100)
+                    .font(.system(size: 14, weight: .medium))
+                    .focused($focusedField, equals: .notes)
+                    .frame(minHeight: 96)
                     .scrollContentBackground(.hidden)
-                    .padding(12)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .tint(Color.thriveOrange)
             }
-            .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: 24))
-            .shadow(color: Color.black.opacity(0.03), radius: 10, x: 0, y: 5)
+            .background(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(Color(uiColor: .systemBackground))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(focusedField == .notes ? Color.thriveOrange.opacity(0.6) : Color.black.opacity(0.10),
+                            lineWidth: focusedField == .notes ? 1.5 : 1)
+            )
         }
-        .padding(.horizontal, 20)
     }
-    
-    // MARK: - Register Button
-    
-    private var registerButton: some View {
+
+    // MARK: - Bottom CTA
+
+    private var bottomBar: some View {
         Button {
-            let generator = UIImpactFeedbackGenerator(style: .heavy)
-            generator.impactOccurred()
+            let g = UIImpactFeedbackGenerator(style: .heavy)
+            g.impactOccurred()
+            focusedField = nil
             submitRegistration()
         } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("SUBMIT")
-                        .font(.system(size: 12, weight: .heavy))
-                        .tracking(1)
-                        .foregroundStyle(.white.opacity(0.6))
-                    
-                    Text("Register Now")
-                        .font(.system(size: 22, weight: .black))
-                        .foregroundStyle(.white)
-                }
-                
-                Spacer()
-                
+            ZStack {
                 if isSubmitting {
-                    ProgressView().tint(.white)
+                    ProgressView().progressViewStyle(.circular).tint(Color.white)
                 } else {
-                    Image(systemName: "arrow.right")
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(.black)
-                        .frame(width: 44, height: 44)
-                        .background(Color.white)
-                        .clipShape(Circle())
+                    HStack(spacing: 10) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 14, weight: .black))
+                        Text("Register Now")
+                            .font(.system(size: 17, weight: .bold))
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 14, weight: .black))
+                    }
+                    .padding(.horizontal, 20)
                 }
             }
-            .padding(24)
+            .foregroundStyle(Color.white)
+            .frame(maxWidth: .infinity)
+            .frame(height: 56)
             .background(
-                Group {
-                    if isFormValid {
-                        LinearGradient(colors: [.thriveOrange, .thriveOrange.opacity(0.9)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    } else {
-                        Color.gray.opacity(0.5)
-                    }
-                }
+                Capsule().fill(
+                    LinearGradient(
+                        colors: isFormValid
+                            ? [Color.thriveOrange, Color.thriveOrange.opacity(0.88)]
+                            : [Color.thriveOrange.opacity(0.50), Color.thriveOrange.opacity(0.40)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
             )
-            .clipShape(RoundedRectangle(cornerRadius: 28))
-            .shadow(color: isFormValid ? Color.thriveOrange.opacity(0.3) : Color.clear, radius: 15, x: 0, y: 8)
+            .shadow(color: Color.thriveOrange.opacity(isFormValid ? 0.40 : 0.10), radius: 16, x: 0, y: 8)
         }
+        .buttonStyle(RegistrationPressableStyle())
         .disabled(!isFormValid || isSubmitting)
-        .padding(.horizontal, 20)
     }
-    
-    // MARK: - Success Popup
-    
+
+    // MARK: - Success popup
+
     private var successPopup: some View {
         ZStack {
-            Color.black.opacity(0.6).ignoresSafeArea()
-                .onTapGesture { }
-            
-            VStack(spacing: 24) {
-                // QR Code
-                if let qrCode = generatedQRCode, let qrImage = generateQRCodeImage(from: qrCode) {
-                    Image(uiImage: qrImage)
-                        .interpolation(.none)
-                        .resizable()
-                        .frame(width: 180, height: 180)
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                        .padding(16)
-                        .background(Color.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 24))
-                }
-                
-                VStack(spacing: 8) {
-                    Text("🎉 You're In!")
-                        .font(.system(size: 28, weight: .black))
-                    
-                    if let ticketId = generatedTicketId {
-                        Text("Ticket: \(ticketId)")
-                            .font(.system(size: 14, weight: .medium, design: .monospaced))
-                            .foregroundStyle(.secondary)
+            Color.black.opacity(0.55).ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                // QR
+                ZStack {
+                    if let qrCode = generatedQRCode, let qrImage = generateQRCodeImage(from: qrCode) {
+                        Image(uiImage: qrImage)
+                            .interpolation(.none)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 180, height: 180)
                     }
-                    
-                    Text("Show this QR code at the event entrance")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
                 }
-                
+                .padding(20)
+                .background(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .fill(Color.white)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .stroke(Color.thriveOrange.opacity(0.15), lineWidth: 1)
+                )
+                .padding(.top, 8)
+
+                // "You're in." stacked headline
+                VStack(spacing: -2) {
+                    Text("You're")
+                        .font(.system(size: 26, weight: .heavy))
+                        .foregroundStyle(Color.black)
+                    Text("in.")
+                        .font(.system(size: 26, weight: .heavy))
+                        .foregroundStyle(Color.thriveOrange)
+                }
+                .padding(.top, 18)
+
+                // Ticket id
+                if let ticketId = generatedTicketId {
+                    HStack(spacing: 5) {
+                        Image(systemName: "ticket.fill")
+                            .font(.system(size: 9, weight: .black))
+                        Text(ticketId)
+                            .font(.system(size: 11, weight: .heavy, design: .monospaced))
+                            .tracking(0.5)
+                    }
+                    .foregroundStyle(Color.thriveOrange)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Color.thriveOrange.opacity(0.10)))
+                    .padding(.top, 10)
+                }
+
+                Text("Show this QR code at the entrance.")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Color.black.opacity(0.55))
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 12)
+
+                // Done button
                 Button {
                     showQRCodePopup = false
                     dismiss()
                 } label: {
-                    Text("Done")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color.thriveOrange)
-                        .clipShape(Capsule())
+                    HStack(spacing: 8) {
+                        Text("Done")
+                            .font(.system(size: 16, weight: .bold))
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 12, weight: .black))
+                    }
+                    .foregroundStyle(Color.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 50)
+                    .background(
+                        Capsule().fill(
+                            LinearGradient(
+                                colors: [Color.thriveOrange, Color.thriveOrange.opacity(0.88)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    )
+                    .shadow(color: Color.thriveOrange.opacity(0.35), radius: 12, x: 0, y: 6)
                 }
+                .buttonStyle(RegistrationPressableStyle())
+                .padding(.top, 22)
             }
-            .padding(32)
-            .background(Color(uiColor: .systemBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 32))
-            .shadow(radius: 30)
-            .padding(32)
+            .padding(24)
+            .frame(maxWidth: 340)
+            .background(
+                RoundedRectangle(cornerRadius: 32, style: .continuous)
+                    .fill(Color.white)
+            )
+            .shadow(color: Color.black.opacity(0.20), radius: 30, x: 0, y: 12)
+            .padding(28)
         }
-        .transition(.opacity.combined(with: .scale(scale: 0.9)))
     }
-    
-    // MARK: - Helpers
-    
+
+    // MARK: - Section header
+
+    private func sectionHeader(title: String, icon: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon)
+                .font(.system(size: 9, weight: .black))
+            Text(title)
+                .font(.system(size: 11, weight: .heavy))
+                .tracking(1.4)
+        }
+        .foregroundStyle(Color.thriveOrange)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Capsule().fill(Color.thriveOrange.opacity(0.10)))
+    }
+
+    // MARK: - Pill input helper
+
+    private func pillInput(
+        icon: String,
+        placeholder: String,
+        text: Binding<String>,
+        field: Field?,
+        contentType: UITextContentType? = nil,
+        keyboardType: UIKeyboardType = .default,
+        isDisabled: Bool = false,
+        onSubmit: (() -> Void)? = nil
+    ) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(Color.black.opacity(0.55))
+                .frame(width: 22)
+
+            TextField(placeholder, text: text)
+                .font(.system(size: 16, weight: .medium))
+                .textContentType(contentType)
+                .keyboardType(keyboardType)
+                .autocapitalization(.none)
+                .autocorrectionDisabled()
+                .focused($focusedField, equals: field ?? .notes) // cheap fallback when no field
+                .submitLabel(.next)
+                .onSubmit { onSubmit?() }
+                .disabled(isDisabled)
+                .opacity(isDisabled ? 0.55 : 1)
+                .tint(Color.thriveOrange)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
+        .background(
+            Capsule().fill(isDisabled ? Color(uiColor: .systemGray6) : Color(uiColor: .systemBackground))
+        )
+        .overlay(
+            Capsule()
+                .stroke(focusedField == field && !isDisabled ? Color.thriveOrange.opacity(0.6) : Color.black.opacity(0.10),
+                        lineWidth: focusedField == field && !isDisabled ? 1.5 : 1)
+        )
+        .animation(.easeOut(duration: 0.18), value: focusedField)
+    }
+
+    // MARK: - Unified card background
+
+    private var unifiedCardBackground: some View {
+        RoundedRectangle(cornerRadius: 22, style: .continuous)
+            .fill(Color.white)
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(Color.black.opacity(0.05), lineWidth: 1)
+            )
+            .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 4)
+    }
+
+    // MARK: - Logic (preserved)
+
     private func prefillFromUserProfile() {
         if let user = authViewModel.currentUser {
             fullName = user.name
@@ -520,17 +692,17 @@ struct EventRegistrationFormView: View {
             specialization = user.specialization ?? ""
         }
     }
-    
+
     private func submitRegistration() {
         guard let userId = authViewModel.currentUser?.id else { return }
         isSubmitting = true
-        
+
         Task {
             do {
                 let ticketId = "TKT-\(UUID().uuidString.prefix(8).uppercased())"
                 let registrationId = UUID().uuidString
                 let qrCodeString = generateQRCode(from: registrationId)
-                
+
                 let registration = RegistrationModel(
                     id: registrationId,
                     eventId: event.id,
@@ -553,17 +725,18 @@ struct EventRegistrationFormView: View {
                     ticketNumber: ticketId,
                     notes: notes.isEmpty ? nil : notes
                 )
-                
+
                 let _ = try await registrationRepository.createRegistration(registration)
                 try await registrationRepository.incrementEventAttendance(eventId: event.id)
-                
+
                 await MainActor.run {
                     generatedTicketId = ticketId
                     generatedQRCode = qrCodeString
                     isSubmitting = false
-                    withAnimation { showQRCodePopup = true }
+                    withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) {
+                        showQRCodePopup = true
+                    }
                 }
-                
             } catch {
                 await MainActor.run {
                     errorMessage = error.localizedDescription
@@ -573,18 +746,16 @@ struct EventRegistrationFormView: View {
             }
         }
     }
-    
-    private func generateQRCode(from string: String) -> String {
-        return string
-    }
-    
+
+    private func generateQRCode(from string: String) -> String { string }
+
     private func generateQRCodeImage(from string: String) -> UIImage? {
         let data = string.data(using: .utf8)!
         guard let qrFilter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
         qrFilter.setValue(data, forKey: "inputMessage")
         qrFilter.setValue("H", forKey: "inputCorrectionLevel")
         guard let output = qrFilter.outputImage else { return nil }
-        
+
         let transform = CGAffineTransform(scaleX: 10, y: 10)
         let scaled = output.transformed(by: transform)
         let context = CIContext()
@@ -595,7 +766,18 @@ struct EventRegistrationFormView: View {
     }
 }
 
-// MARK: - Form Input Components
+// MARK: - Pressable button style
+
+private struct RegistrationPressableStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.92 : 1)
+            .animation(.easeOut(duration: 0.18), value: configuration.isPressed)
+    }
+}
+
+// MARK: - Legacy compatibility shims (kept in case other views still reference them)
 
 struct FormInputRow: View {
     let icon: String
@@ -604,26 +786,26 @@ struct FormInputRow: View {
     let placeholder: String
     var keyboardType: UIKeyboardType = .default
     var isDisabled: Bool = false
-    
+
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: 16))
-                .foregroundStyle(.thriveOrange)
-                .frame(width: 24)
-            
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title.uppercased())
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.secondary)
-                
-                TextField(placeholder, text: $text)
-                    .font(.system(size: 16, weight: .medium))
-                    .keyboardType(keyboardType)
-                    .disabled(isDisabled)
-                    .opacity(isDisabled ? 0.6 : 1)
-            }
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(Color.black.opacity(0.55))
+                .frame(width: 22)
+
+            TextField(placeholder, text: $text)
+                .font(.system(size: 16, weight: .medium))
+                .keyboardType(keyboardType)
+                .autocapitalization(.none)
+                .disabled(isDisabled)
+                .opacity(isDisabled ? 0.55 : 1)
+                .tint(Color.thriveOrange)
         }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
+        .background(Capsule().fill(Color(uiColor: .systemBackground)))
+        .overlay(Capsule().stroke(Color.black.opacity(0.10), lineWidth: 1))
     }
 }
 
@@ -631,17 +813,14 @@ struct FormInputRowCompact: View {
     let title: String
     @Binding var text: String
     let placeholder: String
-    
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title.uppercased())
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.secondary)
-            
-            TextField(placeholder, text: $text)
-                .font(.system(size: 16, weight: .medium))
-        }
-        .frame(maxWidth: .infinity)
+        TextField(placeholder, text: $text)
+            .font(.system(size: 16, weight: .medium))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(Capsule().fill(Color(uiColor: .systemBackground)))
+            .overlay(Capsule().stroke(Color.black.opacity(0.10), lineWidth: 1))
     }
 }
 

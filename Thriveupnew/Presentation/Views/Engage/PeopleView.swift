@@ -7,27 +7,50 @@ struct PeopleView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                ChatTheme.Color.backgroundGradient.ignoresSafeArea()
+                Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
 
-                VStack(spacing: ChatTheme.Space.medium) {
-                    HStack {
+                VStack(spacing: 16) {
+                    // Header
+                    HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("People")
-                                .font(ChatTheme.Typography.titleLarge)
-                                .foregroundStyle(ChatTheme.Color.textPrimary)
-                            Text("Explore, requests, and trusted network")
-                                .font(ChatTheme.Typography.caption)
-                                .foregroundStyle(ChatTheme.Color.textSecondary)
+                            HStack(spacing: 6) {
+                                Text("People.")
+                                    .font(.system(size: 30, weight: .black))
+                                    .foregroundStyle(Color.black)
+                                    .tracking(-0.5)
+
+                                Image(systemName: "sparkle")
+                                    .font(.system(size: 14, weight: .black))
+                                    .foregroundStyle(Color.thriveOrange)
+                                    .offset(y: -8)
+                            }
+
+                            Text("Find your tribe, message your crew.")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(Color.black.opacity(0.55))
                         }
                         Spacer()
                     }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 4)
 
-                    HStack(spacing: 10) {
-                        segmentButton(title: "Explore", tag: 0)
-                        segmentButton(title: "Requests", tag: 1)
-                        segmentButton(title: "Friends", tag: 2)
+                    // Segmented control (capsule pills)
+                    HStack(spacing: 8) {
+                        segmentButton(title: "Explore", icon: "globe", tag: 0)
+                        segmentButton(title: "Requests", icon: "person.crop.circle.badge.plus", tag: 1)
+                        segmentButton(title: "Friends", icon: "person.2.fill", tag: 2)
                     }
+                    .padding(6)
+                    .background(
+                        Capsule().fill(Color.white)
+                    )
+                    .overlay(
+                        Capsule().stroke(Color.black.opacity(0.06), lineWidth: 1)
+                    )
+                    .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 3)
+                    .padding(.horizontal, 20)
 
+                    // Content
                     Group {
                         switch appState.selectedPeopleSegment {
                         case 1:
@@ -41,28 +64,47 @@ struct PeopleView: View {
                                 .environmentObject(authViewModel)
                         }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: ChatTheme.Radius.largeCard, style: .continuous))
                 }
-                .padding(.horizontal, ChatTheme.Space.large)
-                .padding(.top, ChatTheme.Space.medium)
+                .padding(.top, 8)
             }
             .navigationBarHidden(true)
         }
     }
 
-    private func segmentButton(title: String, tag: Int) -> some View {
-        Button {
-            withAnimation(.easeInOut(duration: 0.18)) {
+    private func segmentButton(title: String, icon: String, tag: Int) -> some View {
+        let isSelected = appState.selectedPeopleSegment == tag
+        return Button {
+            let g = UIImpactFeedbackGenerator(style: .light)
+            g.impactOccurred()
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                 appState.selectedPeopleSegment = tag
             }
         } label: {
-            Text(title)
-                .font(ChatTheme.Typography.captionStrong)
-                .foregroundStyle(appState.selectedPeopleSegment == tag ? .white : ChatTheme.Color.textPrimary)
-                .frame(maxWidth: .infinity)
-                .frame(height: 38)
-                .background(appState.selectedPeopleSegment == tag ? ChatTheme.Color.accent : ChatTheme.Color.elevatedSurface)
-                .clipShape(Capsule())
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .black))
+                Text(title)
+                    .font(.system(size: 13, weight: .heavy))
+            }
+            .foregroundStyle(isSelected ? Color.white : Color.black.opacity(0.7))
+            .frame(maxWidth: .infinity)
+            .frame(height: 36)
+            .background(
+                Group {
+                    if isSelected {
+                        Capsule().fill(
+                            LinearGradient(
+                                colors: [Color.thriveOrange, Color.thriveOrange.opacity(0.88)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    } else {
+                        Capsule().fill(Color.clear)
+                    }
+                }
+            )
+            .shadow(color: isSelected ? Color.thriveOrange.opacity(0.30) : Color.clear, radius: 8, x: 0, y: 4)
         }
         .buttonStyle(.plain)
     }

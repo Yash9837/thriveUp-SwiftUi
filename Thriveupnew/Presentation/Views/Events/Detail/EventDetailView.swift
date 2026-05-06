@@ -2,7 +2,12 @@
 //  EventDetailView.swift
 //  ThriveUp
 //
-//  Created on 12/11/25.
+//  Cinematic event page matching the new auth/people aesthetic:
+//    • Full-bleed hero image with floating chrome buttons
+//    • White content sheet that overlaps the hero
+//    • Unified white cards with orange section pills
+//    • Capsule chips for tags
+//    • Orange-gradient capsule register CTA
 //
 
 import SwiftUI
@@ -11,14 +16,13 @@ import FirebaseFirestore
 import MapKit
 
 struct EventDetailView: View {
-    
+
     @Environment(\.dismiss) var dismiss
     @EnvironmentObject var authViewModel: AuthViewModel
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @StateObject private var registrationRepository = RegistrationRepository()
-    
+
     let event: EventModel
-    
+
     @State private var showRegistration = false
     @State private var isBookmarked = false
     @State private var isAlreadyRegistered = false
@@ -26,44 +30,47 @@ struct EventDetailView: View {
     @State private var existingRegistration: RegistrationModel?
     @State private var showRegistrationDetails = false
     @State private var animateEntry = false
-    @State private var isPressed = false
     @State private var organizerPhotoURL: String?
-    @State private var scrollOffset: CGFloat = 0
     @State private var showChat = false
     @State private var chatId: String?
     @State private var isCreatingChat = false
     @State private var showPosterFullscreen = false
-    
+
+    // Fixed hero size — evaluated once at view creation so the image
+    // never re-measures or "zooms" during scroll bounce or sheet detents.
+    private let heroHeight: CGFloat = max(380, UIScreen.main.bounds.height * 0.50)
+    private let screenWidth: CGFloat = UIScreen.main.bounds.width
+
     var body: some View {
         NavigationStack {
-            GeometryReader { proxy in
-                let screenSize = proxy.size
-                
-                ZStack {
-                    backgroundLayer
-                    
-                    ScrollView(showsIndicators: false) {
-                        VStack(spacing: 0) {
-                            heroSection(screenSize: screenSize)
-                                .frame(maxWidth: screenSize.width)
-                            contentSection
-                                .frame(maxWidth: screenSize.width)
-                        }
-                    }
-                    .ignoresSafeArea(edges: .top)
-                    
-                    stickyHeader
-                    
-                    VStack {
-                        Spacer()
-                        actionButton
-                            .padding(.horizontal, 20)
-                            .padding(.bottom, 20)
-                            .offset(y: animateEntry ? 0 : 100)
-                            .opacity(animateEntry ? 1 : 0)
+            ZStack(alignment: .top) {
+                Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 0) {
+                        heroSection
+                        contentSheet
+                            .offset(y: -32)
+                        Color.clear.frame(height: 110) // room for floating CTA
                     }
                 }
-                .frame(width: screenSize.width, height: screenSize.height, alignment: .top)
+                .ignoresSafeArea(.container, edges: .top)
+                .scrollBounceBehavior(.basedOnSize)
+
+                // Floating chrome (back + bookmark)
+                floatingChrome
+                    .padding(.top, 8)
+                    .padding(.horizontal, 18)
+
+                // Floating CTA
+                VStack {
+                    Spacer()
+                    actionButton
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 18)
+                        .opacity(animateEntry ? 1 : 0)
+                        .offset(y: animateEntry ? 0 : 60)
+                }
             }
             .navigationBarHidden(true)
             .sheet(isPresented: $showRegistration) {
@@ -72,10 +79,7 @@ struct EventDetailView: View {
             }
             .sheet(isPresented: $showRegistrationDetails) {
                 if let registration = existingRegistration {
-                    RegisteredEventDetailView(
-                        registration: registration,
-                        event: event
-                    )
+                    RegisteredEventDetailView(registration: registration, event: event)
                 }
             }
             .navigationDestination(isPresented: $showChat) {
@@ -95,700 +99,568 @@ struct EventDetailView: View {
                 await fetchOrganizerPhoto()
             }
             .onAppear {
-                withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) {
+                withAnimation(.spring(response: 0.65, dampingFraction: 0.78).delay(0.05)) {
                     animateEntry = true
                 }
             }
-            .coordinateSpace(name: "scroll")
-            .onPreferenceChange(ScrollOffsetPreferenceKey.self) { value in
-                self.scrollOffset = value
-            }
         }
     }
-    
-    private var backgroundLayer: some View {
-        ZStack {
+
+    // MARK: - Hero
+
+    private var heroSection: some View {
+        ZStack(alignment: .bottomLeading) {
+            // Solid backing
+            Color(uiColor: .systemGray6)
+                .frame(width: screenWidth, height: heroHeight)
+
+            // Image
+            Group {
+                if let url = URL(string: event.imageName), url.scheme != nil {
+                    AsyncImage(url: url) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        heroPlaceholder
+                    }
+                } else {
+                    Image(event.imageName)
+                        .resizable()
+                        .scaledToFill()
+                }
+            }
+            .frame(width: screenWidth, height: heroHeight)
+            .clipped()
+            .contentShape(Rectangle())
+            .onTapGesture { showPosterFullscreen = true }
+
+            // Bottom gradient
             LinearGradient(
                 colors: [
-                    Color(red: 1.0, green: 0.98, blue: 0.96),
-                    Color(uiColor: .systemGroupedBackground)
+                    Color.black.opacity(0.78),
+                    Color.black.opacity(0.30),
+                    Color.clear
                 ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            
-            Circle()
-                .fill(Color.thriveOrange.opacity(0.14))
-                .frame(width: 260, height: 260)
-                .blur(radius: 30)
-                .offset(x: -150, y: -350)
-            
-            Circle()
-                .fill(Color.orange.opacity(0.08))
-                .frame(width: 220, height: 220)
-                .blur(radius: 20)
-                .offset(x: 170, y: -180)
-        }
-        .ignoresSafeArea()
-    }
-    
-    private func heroSection(screenSize: CGSize) -> some View {
-        let heroHeight = heroHeight(for: screenSize)
-        
-        return ZStack(alignment: .bottomLeading) {
-            Color.black
-            
-            heroImageLayer(heroWidth: screenSize.width, heroHeight: heroHeight)
-                .contentShape(Rectangle())
-                .onTapGesture { showPosterFullscreen = true }
-                .frame(maxWidth: .infinity, maxHeight: heroHeight, alignment: .center)
-            
-            LinearGradient(
-                colors: [.black.opacity(0.88), .black.opacity(0.35), .clear],
                 startPoint: .bottom,
                 endPoint: .top
             )
+            .frame(width: screenWidth, height: heroHeight * 0.62)
+            .frame(maxHeight: .infinity, alignment: .bottom)
             .allowsHitTesting(false)
-            
+
+            // Title overlay
             VStack(alignment: .leading, spacing: 12) {
-                sectionBadge(event.category.uppercased(), isHero: true)
-                
-                Text(event.title)
-                    .font(.system(size: 28, weight: .black))
-                    .foregroundStyle(.white)
-                    .lineLimit(3)
-                    .shadow(color: .black.opacity(0.35), radius: 12, x: 0, y: 5)
-                
-                HStack(spacing: 8) {
-                    HeroMetaChip(icon: "calendar", text: event.date)
-                    HeroMetaChip(icon: "clock", text: event.time)
-                }
-                
-                HStack(spacing: 6) {
-                    Image(systemName: "mappin.and.ellipse")
-                        .foregroundStyle(.white.opacity(0.9))
-                    Text(event.location)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.95))
+                // Category pill
+                HStack(spacing: 5) {
+                    Image(systemName: "sparkle")
+                        .font(.system(size: 9, weight: .black))
+                    Text(event.category.uppercased())
+                        .font(.system(size: 10, weight: .heavy))
+                        .tracking(1.2)
                         .lineLimit(1)
+                }
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(Color.thriveOrange))
+
+                // Title
+                Text(event.title)
+                    .font(.system(size: 32, weight: .black))
+                    .foregroundStyle(Color.white)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                    .shadow(color: Color.black.opacity(0.45), radius: 6, x: 0, y: 3)
+                    .tracking(-0.5)
+
+                // Date / time / location chips
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        heroChip(icon: "calendar", text: event.date)
+                        heroChip(icon: "clock", text: event.time)
+                    }
+                    HStack(spacing: 6) {
+                        Image(systemName: "mappin.and.ellipse")
+                            .font(.system(size: 11, weight: .heavy))
+                            .foregroundStyle(Color.white.opacity(0.92))
+                        Text(event.location)
+                            .font(.system(size: 13, weight: .heavy))
+                            .foregroundStyle(Color.white.opacity(0.95))
+                            .lineLimit(1)
+                    }
+                    .shadow(color: Color.black.opacity(0.35), radius: 4, x: 0, y: 2)
                 }
             }
             .padding(.horizontal, 22)
-            .padding(.bottom, 44)
+            .padding(.bottom, 48)
+            .opacity(animateEntry ? 1 : 0)
+            .offset(y: animateEntry ? 0 : 12)
             .allowsHitTesting(false)
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: heroHeight)
+        .frame(width: screenWidth, height: heroHeight)
         .clipped()
-        .overlay(alignment: .top) {
-            heroControls
-        }
-        .overlay(alignment: .bottom) {
-            heroStatsStrip
-                .padding(.horizontal, 20)
-                .offset(y: 14)
-        }
-        .background(
-            GeometryReader { proxy in
-                Color.clear.preference(
-                    key: ScrollOffsetPreferenceKey.self,
-                    value: proxy.frame(in: .named("scroll")).minY
-                )
-            }
-        )
     }
-    
-    @ViewBuilder
-    private func heroImageLayer(heroWidth: CGFloat, heroHeight: CGFloat) -> some View {
-        if let url = URL(string: event.imageName), url.scheme != nil {
-            AsyncImage(url: url) { image in
-                image
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: heroWidth * 0.95, maxHeight: heroHeight)
-                    .clipped()
-            } placeholder: {
-                Rectangle().fill(Color.gray.opacity(0.12))
-                    .frame(width: heroWidth, height: heroHeight)
-            }
-        } else {
-            Image(event.imageName)
-                .resizable()
-                .scaledToFit()
-                .frame(maxWidth: heroWidth * 0.95, maxHeight: heroHeight)
-                .clipped()
+
+    private var heroPlaceholder: some View {
+        ZStack {
+            LinearGradient(
+                colors: [Color.thriveOrange.opacity(0.30), Color.thriveOrange.opacity(0.08)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            Image(systemName: "calendar")
+                .font(.system(size: 88, weight: .black))
+                .foregroundStyle(Color.thriveOrange.opacity(0.45))
         }
     }
-    
-    private func heroHeight(for size: CGSize) -> CGFloat {
-        // Use min dimension so landscape devices don't overshoot height; clamp for consistency.
-        let base = min(size.width, size.height) * 0.8
-        return min(max(base, 340), 520)
+
+    private func heroChip(icon: String, text: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon)
+                .font(.system(size: 10, weight: .black))
+            Text(text)
+                .font(.system(size: 11, weight: .heavy))
+                .lineLimit(1)
+        }
+        .foregroundStyle(Color.white)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 0.5))
     }
-    
-    private var heroControls: some View {
+
+    // MARK: - Floating chrome
+
+    private var floatingChrome: some View {
         HStack {
-            Button {
-                dismiss()
-            } label: {
+            Button { dismiss() } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 14, weight: .black))
+                    .foregroundStyle(Color.black)
                     .frame(width: 38, height: 38)
-                    .background(Color.black.opacity(0.35))
-                    .clipShape(Circle())
-                    .overlay(
-                        Circle()
-                            .stroke(Color.white.opacity(0.18), lineWidth: 1)
-                    )
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().stroke(Color.white.opacity(0.5), lineWidth: 0.5))
             }
-            
+            .buttonStyle(.plain)
+
             Spacer()
-            
+
             Button {
+                let g = UIImpactFeedbackGenerator(style: .light)
+                g.impactOccurred()
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
                     isBookmarked.toggle()
                 }
             } label: {
                 Image(systemName: isBookmarked ? "bookmark.fill" : "bookmark")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 14, weight: .black))
+                    .foregroundStyle(isBookmarked ? Color.thriveOrange : Color.black)
                     .frame(width: 38, height: 38)
-                    .background(Color.black.opacity(0.35))
-                    .clipShape(Circle())
-                    .overlay(
-                        Circle()
-                            .stroke(Color.white.opacity(0.18), lineWidth: 1)
-                    )
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().stroke(Color.white.opacity(0.5), lineWidth: 0.5))
+                    .contentTransition(.symbolEffect(.replace))
             }
+            .buttonStyle(.plain)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 10 + (viewModel_safeAreaTop ?? 47))
     }
-    
-    private var heroStatsStrip: some View {
-        HStack(spacing: 10) {
-            EventMetaTile(icon: "calendar", title: "Date", value: event.date)
-            EventMetaTile(icon: "clock", title: "Time", value: event.time)
-            EventMetaTile(icon: "person.2.fill", title: "Going", value: "\(event.attendanceCount)")
-        }
-        .padding(10)
-        .background(
-            LinearGradient(
-                colors: [Color.thriveOrange, Color.thriveOrange],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(Color.white.opacity(0.22), lineWidth: 1)
-        )
-        .shadow(color: Color.thriveOrange.opacity(0.35), radius: 14, x: 0, y: 8)
-    }
-    
-    private var contentSection: some View {
-        VStack(spacing: 18) {
+
+    // MARK: - Content sheet
+
+    private var contentSheet: some View {
+        VStack(spacing: 16) {
+            // Quick stats strip (date / time / going)
+            statsStrip
+
+            // About card
             aboutCard
-            highlightsCard
-            organizerAndLocationCards
-            Spacer(minLength: 120)
-        }
-        .padding(.top, 32)
-        .padding(.horizontal, 16)
-        .offset(y: animateEntry ? 0 : 45)
-        .opacity(animateEntry ? 1 : 0)
-    }
-    
-    private var aboutCard: some View {
-        panelCard(
-            colors: [Color(red: 1.0, green: 0.975, blue: 0.95), Color.white],
-            stroke: Color.thriveOrange.opacity(0.24),
-            shadowColor: Color.thriveOrange.opacity(0.16)
-        ) {
-            VStack(alignment: .leading, spacing: 16) {
-                SectionHeadline(
-                    icon: "sparkles",
-                    title: "About This Event",
-                    subtitle: event.category
-                )
-                
-                if let description = event.description, !description.isEmpty {
-                    Text(description)
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(Color.primary.opacity(0.85))
-                        .lineSpacing(6)
-                } else {
-                    Text("No description provided.")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(Color.secondary)
-                        .italic()
-                }
-                
-                if !event.tags.isEmpty {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Topics")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                        
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(event.tags, id: \.self) { tag in
-                                    Text(tag)
-                                        .font(.system(size: 14, weight: .semibold))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 9)
-                                        .background(Color.thriveOrange)
-                                        .clipShape(Capsule())
-                                }
-                            }
-                            .padding(.vertical, 2)
-                        }
-                    }
-                }
+
+            // Tags section (if any)
+            if !event.tags.isEmpty {
+                tagsCard
             }
-        }
-    }
-    
-    private var highlightsCard: some View {
-        panelCard(
-            colors: [Color.white, Color(red: 0.97, green: 0.985, blue: 1.0)],
-            stroke: Color.blue.opacity(0.12),
-            shadowColor: Color.blue.opacity(0.1)
-        ) {
-            VStack(alignment: .leading, spacing: 16) {
-                SectionHeadline(
-                    icon: "square.grid.2x2.fill",
-                    title: "Event Snapshot"
-                )
-                
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                    SnapshotMetricTile(
-                        icon: "person.3.fill",
-                        label: "Interested",
-                        value: "\(event.attendanceCount)"
-                    )
-                    SnapshotMetricTile(
-                        icon: "tag.fill",
-                        label: "Category",
-                        value: event.category
-                    )
-                    SnapshotMetricTile(
-                        icon: isOnlineLocation ? "wifi" : "mappin.and.ellipse",
-                        label: "Mode",
-                        value: isOnlineLocation ? "Online" : "In Person"
-                    )
-                    SnapshotMetricTile(
-                        icon: "clock.fill",
-                        label: "Starts",
-                        value: event.time
-                    )
-                }
-            }
-        }
-    }
-    
-    @ViewBuilder
-    private var organizerAndLocationCards: some View {
-        if isOnlineLocation {
+
+            // Organizer card
             organizerCard
-        } else if horizontalSizeClass == .regular {
-            HStack(alignment: .top, spacing: 16) {
-                organizerCard
-                    .frame(maxWidth: .infinity, alignment: .top)
-                locationCard
-                    .frame(maxWidth: .infinity, alignment: .top)
+
+            // Venue card (only when in-person)
+            if !isOnlineLocation {
+                venueCard
             }
-        } else {
-            VStack(spacing: 18) {
-                organizerCard
-                locationCard
-            }
+
+            Color.clear.frame(height: 8)
         }
+        .padding(.horizontal, 16)
+        .padding(.top, 22)
+        .padding(.bottom, 20)
+        .background(
+            EventTopRoundedShape(radius: 32)
+                .fill(Color(uiColor: .systemGroupedBackground))
+        )
+        .opacity(animateEntry ? 1 : 0)
+        .offset(y: animateEntry ? 0 : 18)
     }
-    
-    private var organizerCard: some View {
-        panelCard(
-            colors: [Color.white, Color(red: 0.985, green: 0.985, blue: 0.995)],
-            stroke: Color.thriveOrange.opacity(0.15),
-            shadowColor: Color.black.opacity(0.1)
-        ) {
-            VStack(alignment: .leading, spacing: 16) {
-                SectionHeadline(
-                    icon: "person.crop.circle.badge.checkmark",
-                    title: "Organizer"
-                )
-                
-                HStack(spacing: 14) {
-                    AsyncImage(url: URL(string: organizerPhotoURL ?? "")) { image in
-                        image
-                            .resizable()
-                            .scaledToFill()
-                    } placeholder: {
-                        Image(systemName: "person.circle.fill")
-                            .resizable()
-                            .foregroundStyle(.gray.opacity(0.28))
-                    }
-                    .frame(width: 68, height: 68)
-                    .clipShape(Circle())
-                    .overlay(
-                        Circle()
-                            .stroke(Color.thriveOrange.opacity(0.3), lineWidth: 1.5)
-                    )
-                    
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(event.organizerName)
-                            .font(.system(size: 18, weight: .bold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(2)
-                        
-                        HStack(spacing: 4) {
-                            Image(systemName: "checkmark.seal.fill")
-                                .font(.system(size: 13))
-                                .foregroundStyle(.thriveOrange)
-                            Text("Verified Organizer")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    
-                    Spacer(minLength: 0)
-                }
-                
-                HStack(spacing: 8) {
-                    InlineTag(icon: "person.2.fill", text: "Community Host")
-                    InlineTag(icon: "sparkles", text: "Active")
-                }
-                
-                if event.organizerId != authViewModel.currentUser?.id {
-                    Button {
-                        Task {
-                            await startChatWithOrganizer()
-                        }
-                    } label: {
-                        HStack {
-                            if isCreatingChat {
-                                ProgressView()
-                                    .tint(.thriveOrange)
-                            } else {
-                                Image(systemName: "bubble.left.and.bubble.right.fill")
-                                    .font(.system(size: 14, weight: .semibold))
-                                Text("Message Organizer")
-                                    .font(.system(size: 14, weight: .semibold))
-                            }
-                        }
-                        .foregroundStyle(.thriveOrange)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(
-                            LinearGradient(
-                                colors: [Color.thriveOrange.opacity(0.18), Color.orange.opacity(0.08)],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                    }
-                    .disabled(isCreatingChat)
-                }
-            }
+
+    // MARK: - Stats strip
+
+    private var statsStrip: some View {
+        HStack(spacing: 8) {
+            statTile(icon: "calendar", label: "DATE", value: event.date)
+            statDivider
+            statTile(icon: "clock", label: "TIME", value: event.time)
+            statDivider
+            statTile(icon: "person.2.fill", label: "GOING", value: "\(event.attendanceCount)")
         }
-    }
-    
-    private var locationCard: some View {
-        panelCard(
-            colors: [Color.white, Color(red: 0.96, green: 0.98, blue: 1.0)],
-            stroke: Color.blue.opacity(0.14),
-            shadowColor: Color.blue.opacity(0.08)
-        ) {
-            VStack(alignment: .leading, spacing: 16) {
-                SectionHeadline(
-                    icon: "location.fill",
-                    title: "Venue"
-                )
-                
-                if let lat = event.latitude, let lon = event.longitude {
-                    ZStack(alignment: .topLeading) {
-                        Map(
-                            coordinateRegion: .constant(
-                                MKCoordinateRegion(
-                                    center: CLLocationCoordinate2D(latitude: lat, longitude: lon),
-                                    span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
-                                )
-                            ),
-                            annotationItems: [MapPin(coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon))]
-                        ) { pin in
-                            MapMarker(coordinate: pin.coordinate, tint: .thriveOrange)
-                        }
-                        
-                        Text("IN PERSON")
-                            .font(.system(size: 10, weight: .bold))
-                            .tracking(1)
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 6)
-                            .background(Color.thriveOrange)
-                            .clipShape(Capsule())
-                            .padding(10)
-                    }
-                    .frame(height: 208)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16)
-                            .stroke(Color.white.opacity(0.55), lineWidth: 1)
-                    )
-                    .shadow(color: Color.black.opacity(0.08), radius: 10, x: 0, y: 6)
-                    
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(event.location)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(2)
-                        
-                        if !event.locationDetails.isEmpty {
-                            Text(event.locationDetails)
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 2)
-                    .padding(.vertical, 2)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(Color.white.opacity(0.75))
-                    )
-                    
-                    Button {
-                        openInMaps(latitude: lat, longitude: lon)
-                    } label: {
-                        HStack {
-                            Image(systemName: "arrow.triangle.turn.up.right.circle.fill")
-                            Text("Open in Maps")
-                                .font(.system(size: 14, weight: .semibold))
-                        }
-                        .foregroundStyle(.thriveOrange)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(
-                            LinearGradient(
-                                colors: [Color.thriveOrange.opacity(0.18), Color.orange.opacity(0.08)],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                    }
-                } else {
-                    HStack {
-                        Spacer()
-                        VStack(spacing: 8) {
-                            Image(systemName: "map")
-                                .font(.system(size: 32))
-                                .foregroundStyle(.gray.opacity(0.45))
-                            Text("Map not available")
-                                .font(.system(size: 14, weight: .medium))
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                    }
-                    .frame(height: 130)
-                    .background(Color.gray.opacity(0.1))
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                }
-            }
-        }
-    }
-    
-    private var stickyHeader: some View {
-        ZStack(alignment: .top) {
-            ZStack {
-                Rectangle()
-                    .fill(.regularMaterial)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 14)
+        .background(
+            Capsule().fill(
                 LinearGradient(
-                    colors: [Color.white.opacity(0.45), Color.clear],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
-            .ignoresSafeArea()
-            .frame(height: 100)
-            .opacity(headerOpacity)
-            
-            Text(event.title)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Color.primary)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 10 + (viewModel_safeAreaTop ?? 47))
-                .opacity(headerOpacity)
-                .offset(y: headerTitleOffset)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-    }
-    
-    private func sectionBadge(_ text: String, isHero: Bool = false) -> some View {
-        Text(text)
-            .font(.system(size: 12, weight: .heavy))
-            .tracking(1)
-            .foregroundStyle(isHero ? Color.white : Color.thriveOrange)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(isHero ? Color.thriveOrange.opacity(0.88) : Color.thriveOrange.opacity(0.14))
-            .clipShape(Capsule())
-    }
-    
-    @ViewBuilder
-    private func panelCard<Content: View>(
-        colors: [Color],
-        stroke: Color,
-        shadowColor: Color,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        content()
-            .padding(22)
-            .background(
-                LinearGradient(
-                    colors: colors,
+                    colors: [Color.thriveOrange, Color.thriveOrange.opacity(0.92)],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
             )
-            .clipShape(RoundedRectangle(cornerRadius: 28))
+        )
+        .shadow(color: Color.thriveOrange.opacity(0.30), radius: 14, x: 0, y: 8)
+    }
+
+    private func statTile(icon: String, label: String, value: String) -> some View {
+        VStack(spacing: 3) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 10, weight: .black))
+                Text(label)
+                    .font(.system(size: 9, weight: .heavy))
+                    .tracking(1)
+            }
+            .foregroundStyle(Color.white.opacity(0.8))
+
+            Text(value)
+                .font(.system(size: 13, weight: .black))
+                .foregroundStyle(Color.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var statDivider: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.30))
+            .frame(width: 1, height: 28)
+    }
+
+    // MARK: - About card
+
+    private var aboutCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeader(title: "ABOUT", icon: "text.alignleft", accent: Color.thriveOrange)
+
+            if let description = event.description, !description.isEmpty {
+                Text(description)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Color.black.opacity(0.78))
+                    .lineSpacing(4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Text("No description provided.")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Color.secondary)
+                    .italic()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(18)
+        .background(unifiedCardBackground)
+    }
+
+    // MARK: - Tags card
+
+    private var tagsCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                sectionHeader(title: "TOPICS", icon: "tag.fill", accent: Color.thriveOrange)
+                Spacer()
+                Text("\(event.tags.count)")
+                    .font(.system(size: 12, weight: .heavy))
+                    .foregroundStyle(Color.thriveOrange)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Color.thriveOrange.opacity(0.10)))
+            }
+
+            EventFlowLayout(spacing: 8) {
+                ForEach(event.tags, id: \.self) { tag in
+                    Text(tag)
+                        .font(.system(size: 13, weight: .heavy))
+                        .foregroundStyle(Color.thriveOrange)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Capsule().fill(Color.thriveOrange.opacity(0.08)))
+                        .overlay(Capsule().stroke(Color.thriveOrange.opacity(0.18), lineWidth: 1))
+                }
+            }
+        }
+        .padding(18)
+        .background(unifiedCardBackground)
+    }
+
+    // MARK: - Organizer card
+
+    private var organizerCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionHeader(title: "ORGANIZER", icon: "person.crop.circle.badge.checkmark", accent: Color.thriveOrange)
+
+            HStack(spacing: 12) {
+                // Photo
+                Group {
+                    if let url = URL(string: organizerPhotoURL ?? ""), !(organizerPhotoURL ?? "").isEmpty {
+                        AsyncImage(url: url) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            organizerPlaceholder
+                        }
+                    } else {
+                        organizerPlaceholder
+                    }
+                }
+                .frame(width: 52, height: 52)
+                .clipShape(Circle())
+                .overlay(Circle().stroke(Color.thriveOrange.opacity(0.3), lineWidth: 1.5))
+
+                // Name + verified
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(event.organizerName)
+                        .font(.system(size: 15, weight: .black))
+                        .foregroundStyle(Color.black)
+                        .lineLimit(1)
+
+                    HStack(spacing: 4) {
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.system(size: 10, weight: .black))
+                            .foregroundStyle(Color.thriveOrange)
+                        Text("Verified organizer")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Color.black.opacity(0.55))
+                    }
+                }
+
+                Spacer(minLength: 0)
+            }
+
+            // Message button (only if not own event)
+            if event.organizerId != authViewModel.currentUser?.id {
+                Button {
+                    let g = UIImpactFeedbackGenerator(style: .medium)
+                    g.impactOccurred()
+                    Task { await startChatWithOrganizer() }
+                } label: {
+                    HStack(spacing: 6) {
+                        if isCreatingChat {
+                            ProgressView().tint(Color.thriveOrange)
+                        } else {
+                            Image(systemName: "bubble.left.fill")
+                                .font(.system(size: 12, weight: .black))
+                            Text("Message organizer")
+                                .font(.system(size: 13, weight: .heavy))
+                        }
+                    }
+                    .foregroundStyle(Color.thriveOrange)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 40)
+                    .background(Capsule().fill(Color.thriveOrange.opacity(0.10)))
+                    .overlay(Capsule().stroke(Color.thriveOrange.opacity(0.25), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .disabled(isCreatingChat)
+            }
+        }
+        .padding(18)
+        .background(unifiedCardBackground)
+    }
+
+    private var organizerPlaceholder: some View {
+        ZStack {
+            Circle().fill(Color.thriveOrange.opacity(0.12))
+            Image(systemName: "person.fill")
+                .font(.system(size: 22, weight: .black))
+                .foregroundStyle(Color.thriveOrange.opacity(0.55))
+        }
+    }
+
+    // MARK: - Venue card
+
+    private var venueCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionHeader(title: "VENUE", icon: "location.fill", accent: Color.thriveOrange)
+
+            // Map (only if coordinates exist)
+            if let lat = event.latitude, let lon = event.longitude {
+                ZStack(alignment: .topTrailing) {
+                    Map(
+                        coordinateRegion: .constant(
+                            MKCoordinateRegion(
+                                center: CLLocationCoordinate2D(latitude: lat, longitude: lon),
+                                span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
+                            )
+                        ),
+                        annotationItems: [MapPin(coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon))]
+                    ) { pin in
+                        MapMarker(coordinate: pin.coordinate, tint: .thriveOrange)
+                    }
+
+                    // "IN PERSON" badge floating top-right of map
+                    HStack(spacing: 4) {
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 8, weight: .black))
+                        Text("IN PERSON")
+                            .font(.system(size: 9, weight: .heavy))
+                            .tracking(1)
+                    }
+                    .foregroundStyle(Color.white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Color.thriveOrange))
+                    .padding(10)
+                }
+                .frame(height: 180)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .allowsHitTesting(false)
+            }
+
+            // Location text
+            VStack(alignment: .leading, spacing: 3) {
+                Text(event.location)
+                    .font(.system(size: 14, weight: .heavy))
+                    .foregroundStyle(Color.black)
+                    .lineLimit(2)
+                if !event.locationDetails.isEmpty {
+                    Text(event.locationDetails)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Color.black.opacity(0.55))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            // Open in maps button
+            if let lat = event.latitude, let lon = event.longitude {
+                Button {
+                    openInMaps(latitude: lat, longitude: lon)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.triangle.turn.up.right.circle.fill")
+                            .font(.system(size: 13, weight: .black))
+                        Text("Open in Maps")
+                            .font(.system(size: 13, weight: .heavy))
+                    }
+                    .foregroundStyle(Color.thriveOrange)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 40)
+                    .background(Capsule().fill(Color.thriveOrange.opacity(0.10)))
+                    .overlay(Capsule().stroke(Color.thriveOrange.opacity(0.25), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(18)
+        .background(unifiedCardBackground)
+    }
+
+    // MARK: - Section header (orange pill)
+
+    private func sectionHeader(title: String, icon: String, accent: Color) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon)
+                .font(.system(size: 9, weight: .black))
+            Text(title)
+                .font(.system(size: 11, weight: .heavy))
+                .tracking(1.4)
+        }
+        .foregroundStyle(accent)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Capsule().fill(accent.opacity(0.10)))
+    }
+
+    // MARK: - Unified card background
+
+    private var unifiedCardBackground: some View {
+        RoundedRectangle(cornerRadius: 22, style: .continuous)
+            .fill(Color.white)
             .overlay(
-                RoundedRectangle(cornerRadius: 28)
-                    .stroke(stroke, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(Color.black.opacity(0.05), lineWidth: 1)
             )
-            .shadow(color: shadowColor, radius: 16, x: 0, y: 8)
+            .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 4)
     }
-    
-    // MARK: - Computed Properties
-    
-    // Simple mock for safe area since we don't have GeometryReader covering everything conveniently for that value
-    // In a real app, use @Environment(\.safeAreaInsets) or similar if available/setup
-    private var viewModel_safeAreaTop: CGFloat? {
-        // This is a rough fallback. Ideally we'd measure it.
-        // For now, hardcoding a standard Island/Notch offset approx 47-50
-        return nil // Let padding handle it naturally if ignoring safe area
-    }
-    
-    private var headerOpacity: Double {
-        // Hero + floating strip pushes perceived start lower, so fade slightly later.
-        let startFadeOffset: CGFloat = -80
-        let endFadeOffset: CGFloat = -250
-        
-        if scrollOffset > startFadeOffset {
-            return 0
-        } else if scrollOffset < endFadeOffset {
-            return 1
-        } else {
-            return Double((scrollOffset - startFadeOffset) / (endFadeOffset - startFadeOffset))
-        }
-    }
-    
-    private var headerTitleOffset: CGFloat {
-        let startFadeOffset: CGFloat = -80
-        let endFadeOffset: CGFloat = -250
-        
-        if scrollOffset > startFadeOffset {
-            return 20 // Start lower
-        } else if scrollOffset < endFadeOffset {
-            return 0 // Settled
-        } else {
-            let progress = (scrollOffset - startFadeOffset) / (endFadeOffset - startFadeOffset)
-            return 20 * (1 - progress)
-        }
-    }
-    
-    private var isOnlineLocation: Bool {
-        let locationText = event.location.lowercased()
-        let detailsText = event.locationDetails.lowercased()
-        let combined = "\(locationText) \(detailsText)"
-        
-        let onlineKeywords = [
-            "online",
-            "virtual",
-            "remote",
-            "zoom",
-            "google meet",
-            "teams",
-            "webinar"
-        ]
-        
-        return onlineKeywords.contains { combined.contains($0) }
-    }
-    
-    // MARK: - Components
-    
+
+    // MARK: - Action button (Register)
+
     private var actionButton: some View {
         Button {
+            let g = UIImpactFeedbackGenerator(style: .heavy)
+            g.impactOccurred()
             if !isCheckingRegistration && !isAlreadyRegistered {
-                let generator = UIImpactFeedbackGenerator(style: .medium)
-                generator.impactOccurred()
                 showRegistration = true
             } else if isAlreadyRegistered {
                 showRegistrationDetails = true
             }
         } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(isAlreadyRegistered ? "REGISTERED" : "GET TICKETS")
-                        .font(.system(size: 14, weight: .heavy))
-                        .tracking(1)
-                        .foregroundStyle(.white.opacity(0.8))
-                    
-                    Text(isAlreadyRegistered ? "View Pass" : "Register Now")
-                        .font(.system(size: 24, weight: .bold))
-                        .foregroundStyle(.white)
-                }
-                
-                Spacer()
-                
+            ZStack {
                 if isCheckingRegistration {
-                    ProgressView().tint(.white)
+                    ProgressView().progressViewStyle(.circular).tint(Color.white)
                 } else {
-                    Image(systemName: isAlreadyRegistered ? "ticket.fill" : "arrow.up.right")
-                        .font(.system(size: 24, weight: .bold))
-                        .foregroundStyle(isAlreadyRegistered ? .black : .white) // Black icon on green
-                        .padding(12)
-                        .background(isAlreadyRegistered ? Color.white : Color.white.opacity(0.2))
-                        .clipShape(Circle())
+                    HStack(spacing: 10) {
+                        Image(systemName: isAlreadyRegistered ? "ticket.fill" : "sparkles")
+                            .font(.system(size: 14, weight: .black))
+                        Text(isAlreadyRegistered ? "View My Pass" : "Register Now")
+                            .font(.system(size: 17, weight: .bold))
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 14, weight: .black))
+                    }
+                    .padding(.horizontal, 20)
                 }
             }
-            .padding(18)
+            .foregroundStyle(Color.white)
+            .frame(maxWidth: .infinity)
+            .frame(height: 56)
             .background(
-                isAlreadyRegistered
-                ? LinearGradient(
-                    colors: [Color.green, Color.mint],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-                : LinearGradient(
-                    colors: [Color.thriveOrange, Color.orange],
-                    startPoint: .leading,
-                    endPoint: .trailing
+                Capsule().fill(
+                    LinearGradient(
+                        colors: isAlreadyRegistered
+                            ? [Color.green, Color.green.opacity(0.85)]
+                            : [Color.thriveOrange, Color.thriveOrange.opacity(0.88)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
                 )
             )
-            .clipShape(RoundedRectangle(cornerRadius: 32))
-            .shadow(color: (isAlreadyRegistered ? Color.green : Color.thriveOrange).opacity(0.35), radius: 20, x: 0, y: 10)
+            .shadow(
+                color: (isAlreadyRegistered ? Color.green : Color.thriveOrange).opacity(0.40),
+                radius: 16,
+                x: 0,
+                y: 8
+            )
         }
+        .buttonStyle(EventPressableStyle())
         .disabled(isCheckingRegistration)
-        .scaleEffect(isPressed ? 0.98 : 1)
-        .animation(.spring(response: 0.3), value: isPressed)
     }
-    
-    // MARK: - Logic
-    
+
+    // MARK: - Computed
+
+    private var isOnlineLocation: Bool {
+        let combined = "\(event.location) \(event.locationDetails)".lowercased()
+        let onlineKeywords = ["online", "virtual", "remote", "zoom", "google meet", "teams", "webinar"]
+        return onlineKeywords.contains { combined.contains($0) }
+    }
+
+    // MARK: - Logic (preserved)
+
     private func checkExistingRegistration() async {
         guard let userId = authViewModel.currentUser?.id else {
             await MainActor.run { isCheckingRegistration = false }
             return
         }
-        
         do {
             let registration = try await registrationRepository.checkUserRegistration(userId: userId, eventId: event.id)
             await MainActor.run {
@@ -801,7 +673,7 @@ struct EventDetailView: View {
             await MainActor.run { isCheckingRegistration = false }
         }
     }
-    
+
     private func openInMaps(latitude: Double, longitude: Double) {
         let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
         let placemark = MKPlacemark(coordinate: coordinate)
@@ -811,38 +683,31 @@ struct EventDetailView: View {
             MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault
         ])
     }
-    
+
     private func fetchOrganizerPhoto() async {
         guard let organizerId = event.organizerId else { return }
-        
         do {
             let db = Firestore.firestore()
             let doc = try await db.collection("users").document(organizerId).getDocument()
-            
             if let data = doc.data(), let photoURL = data["profileImageURL"] as? String {
-                await MainActor.run {
-                    organizerPhotoURL = photoURL
-                }
+                await MainActor.run { organizerPhotoURL = photoURL }
             }
         } catch {
             print("Error fetching organizer photo: \(error)")
         }
     }
-    
+
     private func startChatWithOrganizer() async {
         guard let currentUserId = authViewModel.currentUser?.id,
               let organizerId = event.organizerId,
               organizerId != currentUserId else { return }
-        
         isCreatingChat = true
-        
         do {
             let chatRepository = ChatRepository()
             let foundChatId = try await chatRepository.findOrCreateDirectChat(
                 currentUserId: currentUserId,
                 otherUserId: organizerId
             )
-            
             await MainActor.run {
                 self.chatId = foundChatId
                 self.showChat = true
@@ -850,214 +715,122 @@ struct EventDetailView: View {
             }
         } catch {
             print("Error creating chat: \(error)")
-            await MainActor.run {
-                isCreatingChat = false
+            await MainActor.run { isCreatingChat = false }
+        }
+    }
+}
+
+// MARK: - Top-rounded background shape
+
+private struct EventTopRoundedShape: Shape {
+    var radius: CGFloat = 32
+
+    func path(in rect: CGRect) -> Path {
+        let path = UIBezierPath(
+            roundedRect: rect,
+            byRoundingCorners: [.topLeft, .topRight],
+            cornerRadii: CGSize(width: radius, height: radius)
+        )
+        return Path(path.cgPath)
+    }
+}
+
+// MARK: - Pressable button style
+
+private struct EventPressableStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.92 : 1)
+            .animation(.easeOut(duration: 0.18), value: configuration.isPressed)
+    }
+}
+
+// MARK: - Flow layout for chips
+
+private struct EventFlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = computeRows(proposal: proposal, subviews: subviews)
+        let height = rows.last?.maxY ?? 0
+        return CGSize(width: proposal.width ?? 0, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let rows = computeRows(proposal: proposal, subviews: subviews)
+        for row in rows {
+            for element in row.elements {
+                element.subview.place(at: CGPoint(x: bounds.minX + element.x, y: bounds.minY + element.y), proposal: .unspecified)
             }
         }
     }
-}
 
-// MARK: - Local Bento Components (Profile Replicas)
+    struct Row { var elements: [Element]; var maxY: CGFloat }
+    struct Element { var subview: LayoutSubview; var x: CGFloat; var y: CGFloat }
 
-private struct HeroMetaChip: View {
-    let icon: String
-    let text: String
-    
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: icon)
-            Text(text)
-                .lineLimit(1)
-        }
-        .font(.system(size: 11, weight: .semibold))
-        .foregroundStyle(.white)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(Color.black.opacity(0.35))
-        .clipShape(Capsule())
-        .overlay(
-            Capsule()
-                .stroke(Color.white.opacity(0.2), lineWidth: 1)
-        )
-    }
-}
+    func computeRows(proposal: ProposedViewSize, subviews: Subviews) -> [Row] {
+        var rows: [Row] = []
+        var currentX: CGFloat = 0
+        var currentY: CGFloat = 0
+        var currentRowHeight: CGFloat = 0
+        var currentElements: [Element] = []
 
-private struct EventMetaTile: View {
-    let icon: String
-    let title: String
-    let value: String
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 4) {
-                Image(systemName: icon)
-                    .font(.system(size: 11, weight: .semibold))
-                Text(title)
-                    .font(.system(size: 10, weight: .semibold))
-                    .textCase(.uppercase)
-                    .lineLimit(1)
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if currentX + size.width > (proposal.width ?? 0) {
+                rows.append(Row(elements: currentElements, maxY: currentY + currentRowHeight))
+                currentX = 0
+                currentY += currentRowHeight + spacing
+                currentRowHeight = 0
+                currentElements = []
             }
-            .foregroundStyle(.white.opacity(0.82))
-            
-            Text(value)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
+            currentElements.append(Element(subview: subview, x: currentX, y: currentY))
+            currentX += size.width + spacing
+            currentRowHeight = max(currentRowHeight, size.height)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 9)
-        .background(Color.white.opacity(0.18))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Color.white.opacity(0.2), lineWidth: 1)
-        )
+
+        if !currentElements.isEmpty {
+            rows.append(Row(elements: currentElements, maxY: currentY + currentRowHeight))
+        }
+        return rows
     }
 }
 
-private struct SectionHeadline: View {
-    let icon: String
-    let title: String
-    var subtitle: String? = nil
-    
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(.thriveOrange)
-                .frame(width: 26, height: 26)
-                .background(Color.thriveOrange.opacity(0.12))
-                .clipShape(Circle())
-            
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title.uppercased())
-                    .font(.system(size: 12, weight: .heavy))
-                    .tracking(0.8)
-                    .foregroundStyle(Color.primary.opacity(0.88))
-                
-                if let subtitle, !subtitle.isEmpty {
-                    Text(subtitle)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
-            
-            Spacer()
-        }
-    }
-}
-
-private struct SnapshotMetricTile: View {
-    let icon: String
-    let label: String
-    let value: String
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 5) {
-                Image(systemName: icon)
-                    .font(.system(size: 12, weight: .semibold))
-                Text(label.uppercased())
-                    .font(.system(size: 10, weight: .bold))
-                    .tracking(0.7)
-                    .lineLimit(1)
-            }
-            .foregroundStyle(.thriveOrange)
-            
-            Text(value)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Color.black.opacity(0.9))
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, minHeight: 70, alignment: .leading)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.white.opacity(0.78))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Color.black.opacity(0.04), lineWidth: 1)
-        )
-    }
-}
-
-private struct InlineTag: View {
-    let icon: String
-    let text: String
-    
-    var body: some View {
-        HStack(spacing: 5) {
-            Image(systemName: icon)
-                .font(.system(size: 11, weight: .semibold))
-            Text(text)
-                .font(.system(size: 12, weight: .semibold))
-                .lineLimit(1)
-        }
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background(Color.white.opacity(0.75))
-        .clipShape(Capsule())
-    }
-}
+// MARK: - Full screen poster
 
 private struct EventPosterFullScreenView: View {
     @Environment(\.dismiss) private var dismiss
-    
     let imageName: String
-    
+
     var body: some View {
         ZStack(alignment: .topTrailing) {
             Color.black.ignoresSafeArea()
-            
+
             Group {
                 if let url = URL(string: imageName), url.scheme != nil {
                     AsyncImage(url: url) { image in
-                        image
-                            .resizable()
-                            .scaledToFit()
+                        image.resizable().scaledToFit()
                     } placeholder: {
-                        ProgressView()
-                            .tint(.white)
+                        ProgressView().tint(Color.white)
                     }
                 } else {
-                    Image(imageName)
-                        .resizable()
-                        .scaledToFit()
+                    Image(imageName).resizable().scaledToFit()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .onTapGesture {
-                dismiss()
-            }
-            
-            Button {
-                dismiss()
-            } label: {
+            .onTapGesture { dismiss() }
+
+            Button { dismiss() } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 14, weight: .black))
+                    .foregroundStyle(Color.white)
                     .frame(width: 38, height: 38)
-                    .background(Color.white.opacity(0.16))
-                    .clipShape(Circle())
+                    .background(Color.white.opacity(0.16), in: Circle())
             }
             .padding(.top, 54)
             .padding(.trailing, 20)
         }
-    }
-}
-
-// MARK: - Preference Keys
-
-struct ScrollOffsetPreferenceKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
     }
 }
 

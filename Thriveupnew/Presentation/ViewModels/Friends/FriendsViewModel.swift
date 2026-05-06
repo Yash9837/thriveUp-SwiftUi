@@ -402,15 +402,45 @@ class FriendsViewModel: ObservableObject {
     }
 
     // MARK: - Status Check
-    
+
     func getFriendshipStatus(currentUserId: String, otherUserId: String) async -> FriendshipStatus? {
-        // ... existing logic ...
-        return nil
+        // Don't show a friendship UI for yourself.
+        guard currentUserId != otherUserId else { return nil }
+
+        // 1. Check the locally-cached friend list first (fast path).
+        if friends.contains(where: { $0.friendId == otherUserId }) {
+            return .accepted
+        }
+
+        // 2. Check locally-cached pending requests (both directions).
+        let isOutgoingPending = sentRequests.contains { ($0.toUserId == otherUserId) && ($0.status == .pending) }
+        let isIncomingPending = pendingRequests.contains { ($0.fromUserId == otherUserId) && ($0.status == .pending) }
+        if isOutgoingPending || isIncomingPending {
+            return .pending
+        }
+
+        // 3. Fall back to a fresh repository lookup so profiles opened from
+        //    discovery/search (where caches may be empty) still show the
+        //    correct status.
+        do {
+            return try await repository.getFriendshipStatus(currentUserId: currentUserId, otherUserId: otherUserId)
+        } catch {
+            print("getFriendshipStatus failed: \(error)")
+            return nil
+        }
     }
-    
+
     func areFriends(userId1: String, userId2: String) async -> Bool {
-        // ... existing logic ...
-        return false
+        // Cache-first
+        if friends.contains(where: { $0.friendId == userId2 || $0.userId == userId2 }) {
+            return true
+        }
+        do {
+            return try await repository.areFriends(userId1: userId1, userId2: userId2)
+        } catch {
+            print("areFriends failed: \(error)")
+            return false
+        }
     }
     
     // MARK: - Private Methods

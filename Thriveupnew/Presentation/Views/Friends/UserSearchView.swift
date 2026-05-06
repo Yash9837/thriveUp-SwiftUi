@@ -368,153 +368,247 @@ struct UserDiscoveryScrollOffsetKey: PreferenceKey {
     }
 }
 
-// 1. User Spotlight (Matches DiscoveryFeatureCard)
+// 1. User Spotlight Card — Full-bleed image with clean overlay
 struct UserSpotlightCard: View {
     let user: UserModel
     let currentUser: UserModel
-    
+
+    private var collegeLabel: String {
+        let raw = (user.collegeId ?? user.college ?? "").trimmingCharacters(in: .whitespaces)
+        return raw.isEmpty ? "STUDENT" : raw.uppercased()
+    }
+
     var body: some View {
-        let width: CGFloat = 300
-        
+        let width: CGFloat = 270
+        let height: CGFloat = width * 1.30
+
         ZStack(alignment: .bottomLeading) {
-            // Image
-            if let urlString = user.profileImageURL, let url = URL(string: urlString) {
-                CachedAsyncImage(url: url) { image in
-                    image.resizable().aspectRatio(contentMode: .fill)
-                } placeholder: {
-                    Rectangle().fill(Color(.systemGray5))
+            // 1. Full-bleed image
+            Group {
+                if let urlString = user.profileImageURL, let url = URL(string: urlString) {
+                    CachedAsyncImage(url: url) { image in
+                        image.resizable().aspectRatio(contentMode: .fill)
+                    } placeholder: {
+                        spotlightPlaceholder
+                    }
+                } else {
+                    spotlightPlaceholder
                 }
-                .frame(width: width, height: width * 1.35)
-                .clipped()
-            } else {
-                Rectangle().fill(Color(uiColor: .systemGray6))
-                    .frame(width: width, height: width * 1.35)
-                    .overlay(
-                        Image(systemName: "person.fill")
-                            .font(.system(size: 80))
-                            .foregroundStyle(Color.thriveOrange.opacity(0.5))
-                    )
             }
-            
-            // Gradient Overlay
+            .frame(width: width, height: height)
+            .clipped()
+
+            // 2. Soft bottom gradient
             LinearGradient(
-                colors: [.black.opacity(0.9), .black.opacity(0.2), .clear],
+                colors: [
+                    Color.black.opacity(0.78),
+                    Color.black.opacity(0.30),
+                    Color.clear
+                ],
                 startPoint: .bottom,
-                endPoint: .center
+                endPoint: .top
             )
-            .frame(height: 200)
-            
-            // Info Content
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text((user.collegeId ?? "STUDENT").uppercased())
-                        .font(.system(size: 11, weight: .heavy))
+            .frame(height: height * 0.55)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .allowsHitTesting(false)
+
+            // 3. Content overlay (bottom-left)
+            VStack(alignment: .leading, spacing: 10) {
+                // College pill
+                HStack(spacing: 4) {
+                    Image(systemName: "sparkle")
+                        .font(.system(size: 9, weight: .black))
+                    Text(collegeLabel)
+                        .font(.system(size: 10, weight: .heavy))
                         .tracking(1)
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color.thriveOrange)
-                        .clipShape(Capsule())
-                        .shadow(color: .thriveOrange.opacity(0.4), radius: 5, x: 0, y: 2)
-                    Spacer()
+                        .lineLimit(1)
                 }
-                
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(Color.thriveOrange))
+
+                // Name
                 Text(user.name)
-                    .font(.system(size: 26, weight: .black))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 22, weight: .black))
+                    .foregroundStyle(Color.white)
                     .lineLimit(2)
-                    .shadow(color: .black.opacity(0.3), radius: 4, x: 0, y: 2)
-                
-                // Optional: Short bio or stats could go here
+                    .multilineTextAlignment(.leading)
+                    .shadow(color: Color.black.opacity(0.45), radius: 4, x: 0, y: 2)
             }
-            .padding(24)
-            .padding(.bottom, 6)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+            .padding(.trailing, 60) // room for the floating arrow
+
+            // 4. Floating "view" arrow (bottom-right)
+            VStack {
+                Spacer()
+                HStack {
+                    Spacer()
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 14, weight: .black))
+                        .foregroundStyle(Color.white)
+                        .frame(width: 40, height: 40)
+                        .background(
+                            Circle().fill(
+                                LinearGradient(
+                                    colors: [Color.thriveOrange, Color.thriveOrange.opacity(0.88)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                        )
+                        .shadow(color: Color.thriveOrange.opacity(0.45), radius: 8, x: 0, y: 4)
+                }
+            }
+            .padding(.bottom, 14)
+            .padding(.trailing, 14)
+            .allowsHitTesting(false)
         }
-        .frame(width: width, height: width * 1.35)
-        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
-        .shadow(color: Color.black.opacity(0.15), radius: 15, x: 0, y: 8)
-        // Add subtle scale effect on press
+        .frame(width: width, height: height)
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .shadow(color: Color.black.opacity(0.14), radius: 14, x: 0, y: 8)
         .contentShape(Rectangle())
+    }
+
+    private var spotlightPlaceholder: some View {
+        ZStack {
+            Rectangle()
+                .fill(
+                    LinearGradient(
+                        colors: [Color.thriveOrange.opacity(0.20), Color.thriveOrange.opacity(0.06)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+            Image(systemName: "person.fill")
+                .font(.system(size: 80, weight: .black))
+                .foregroundStyle(Color.thriveOrange.opacity(0.45))
+        }
     }
 }
 
-// 2. User Grid Card — Netflix Style
+// 2. User Grid Card — Full-bleed image with clean overlay
 struct UserGridCard: View {
     let user: UserModel
     let width: CGFloat
-    
-    /// Show collegeId; truncate long names
+
+    private var height: CGFloat { width * 1.3 }
+
     private var collegeLabel: String {
         let raw = (user.collegeId ?? user.college ?? "").trimmingCharacters(in: .whitespaces)
         if raw.isEmpty { return "STUDENT" }
         if raw.count > 14 {
-            // Abbreviate: take uppercase letters or first 6 chars
             let abbr = raw.filter { String($0) == String($0).uppercased() && String($0) != String($0).lowercased() }
             return (abbr.count >= 2 ? abbr : String(raw.prefix(6))).uppercased()
         }
         return raw.uppercased()
     }
-    
+
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            // Full-bleed image
-            if let urlString = user.profileImageURL, let url = URL(string: urlString) {
-                CachedAsyncImage(url: url) { image in
-                    image.resizable().aspectRatio(contentMode: .fill)
-                } placeholder: {
-                    Rectangle().fill(Color(uiColor: .systemGray5))
-                        .overlay(
-                            Image(systemName: "person.fill")
-                                .font(.system(size: 60))
-                                .foregroundStyle(Color.thriveOrange.opacity(0.35))
-                        )
+            // 1. Full-bleed image
+            Group {
+                if let urlString = user.profileImageURL, let url = URL(string: urlString) {
+                    CachedAsyncImage(url: url) { image in
+                        image.resizable().aspectRatio(contentMode: .fill)
+                    } placeholder: {
+                        gridPlaceholder
+                    }
+                } else {
+                    gridPlaceholder
                 }
-                .frame(width: width, height: width * 1.4)
-                .clipped()
-            } else {
-                Rectangle().fill(Color(uiColor: .systemGray5))
-                    .frame(width: width, height: width * 1.4)
-                    .overlay(
-                        Image(systemName: "person.fill")
-                            .font(.system(size: 60))
-                            .foregroundStyle(Color.thriveOrange.opacity(0.35))
-                    )
             }
-            
-            // Gradient overlay
+            .frame(width: width, height: height)
+            .clipped()
+
+            // 2. Soft bottom gradient
             LinearGradient(
-                colors: [.black.opacity(0.85), .black.opacity(0.3), .clear],
+                colors: [
+                    Color.black.opacity(0.75),
+                    Color.black.opacity(0.30),
+                    Color.clear
+                ],
                 startPoint: .bottom,
                 endPoint: .top
             )
-            .frame(height: width * 0.7)
-            
-            // Labels
-            VStack(alignment: .leading, spacing: 6) {
-                // College badge
-                Text(collegeLabel)
-                    .font(.system(size: 9, weight: .heavy))
-                    .tracking(0.8)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Color.thriveOrange)
-                    .clipShape(Capsule())
-                
+            .frame(height: height * 0.55)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .allowsHitTesting(false)
+
+            // 3. Content overlay
+            VStack(alignment: .leading, spacing: 8) {
+                // College pill
+                HStack(spacing: 4) {
+                    Image(systemName: "building.columns.fill")
+                        .font(.system(size: 8, weight: .black))
+                    Text(collegeLabel)
+                        .font(.system(size: 9, weight: .heavy))
+                        .tracking(0.8)
+                        .lineLimit(1)
+                }
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(Color.thriveOrange))
+
                 // Name
                 Text(user.name)
                     .font(.system(size: 16, weight: .black))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.white)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                    .shadow(color: .black.opacity(0.5), radius: 4, x: 0, y: 2)
+                    .shadow(color: Color.black.opacity(0.4), radius: 4, x: 0, y: 2)
             }
-            .padding(14)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 12)
+            .padding(.trailing, 44) // room for arrow indicator
+
+            // 4. Tiny arrow indicator (bottom-right)
+            VStack {
+                Spacer()
+                HStack {
+                    Spacer()
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 11, weight: .black))
+                        .foregroundStyle(Color.white)
+                        .frame(width: 28, height: 28)
+                        .background(
+                            Circle().fill(
+                                LinearGradient(
+                                    colors: [Color.thriveOrange, Color.thriveOrange.opacity(0.88)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                        )
+                        .shadow(color: Color.thriveOrange.opacity(0.40), radius: 6, x: 0, y: 3)
+                }
+            }
+            .padding(.bottom, 10)
+            .padding(.trailing, 10)
+            .allowsHitTesting(false)
         }
-        .frame(width: width, height: width * 1.4)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
+        .frame(width: width, height: height)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .shadow(color: Color.black.opacity(0.10), radius: 10, x: 0, y: 5)
         .contentShape(Rectangle())
+    }
+
+    private var gridPlaceholder: some View {
+        ZStack {
+            Rectangle()
+                .fill(
+                    LinearGradient(
+                        colors: [Color.thriveOrange.opacity(0.18), Color.thriveOrange.opacity(0.06)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+            Image(systemName: "person.fill")
+                .font(.system(size: 64, weight: .black))
+                .foregroundStyle(Color.thriveOrange.opacity(0.45))
+        }
     }
 }
 

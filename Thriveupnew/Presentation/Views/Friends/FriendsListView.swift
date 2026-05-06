@@ -160,25 +160,24 @@ struct FriendsListView: View {
     }
 }
 
-// MARK: - Friend Grid Card — Netflix Style
+// MARK: - Friend Grid Card — Clean (image on top, content below)
 struct FriendGridCard: View {
     let friendship: Friendship
     let onMessage: () -> Void
     let onProfile: () -> Void
     let onRemove: () -> Void
-    
+
     @State private var showRemoveConfirmation = false
-    
+
     private var cardWidth: CGFloat {
         (UIScreen.main.bounds.width - 40 - 16) / 2
     }
-    
+
     /// Show collegeId; truncate long names
     private var collegeLabel: String {
         let raw = (friendship.friendCollegeId ?? "").trimmingCharacters(in: .whitespaces)
         if raw.isEmpty { return "STUDENT" }
         if raw.count > 14 {
-            // Build an abbreviation from existing uppercase letters, if any
             let abbr = raw.filter { ch in
                 ch.unicodeScalars.contains { scalar in
                     CharacterSet.uppercaseLetters.contains(scalar)
@@ -188,111 +187,144 @@ struct FriendGridCard: View {
         }
         return raw.uppercased()
     }
-    
+
+    private var cardHeight: CGFloat { cardWidth * 1.3 }
+
     var body: some View {
-        ZStack(alignment: .bottom) {
-            // Full-bleed profile image (tappable for profile)
-            Button(action: onProfile) {
-                ZStack {
+        Button(action: onProfile) {
+            ZStack(alignment: .bottomLeading) {
+                // 1. Full-bleed image
+                Group {
                     if let urlString = friendship.friendImageUrl, let url = URL(string: urlString) {
                         CachedAsyncImage(url: url) { image in
                             image.resizable().aspectRatio(contentMode: .fill)
                         } placeholder: {
-                            Rectangle().fill(Color(uiColor: .systemGray5))
-                                .overlay(
-                                    Image(systemName: "person.fill")
-                                        .font(.system(size: 60))
-                                        .foregroundStyle(Color.thriveOrange.opacity(0.35))
-                                )
+                            placeholderImage
                         }
-                        .frame(width: cardWidth, height: cardWidth * 1.4)
-                        .clipped()
                     } else {
-                        Rectangle().fill(Color(uiColor: .systemGray5))
-                            .frame(width: cardWidth, height: cardWidth * 1.4)
-                            .overlay(
-                                Image(systemName: "person.fill")
-                                    .font(.system(size: 60))
-                                    .foregroundStyle(Color.thriveOrange.opacity(0.35))
-                            )
+                        placeholderImage
                     }
                 }
-            }
-            .buttonStyle(ScaleButtonStyle())
-            
-            // Gradient overlay
-            LinearGradient(
-                colors: [.black.opacity(0.85), .black.opacity(0.3), .clear],
-                startPoint: .bottom,
-                endPoint: .top
-            )
-            .frame(height: cardWidth * 0.7)
-            
-            // Bottom content: Labels left, Actions right
-            HStack(alignment: .bottom, spacing: 8) {
-                // Name & College
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(collegeLabel)
-                        .font(.system(size: 9, weight: .heavy))
-                        .tracking(0.8)
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color.thriveOrange)
-                        .clipShape(Capsule())
-                    
+                .frame(width: cardWidth, height: cardHeight)
+                .clipped()
+
+                // 2. Subtle bottom-only gradient (just enough for legibility)
+                LinearGradient(
+                    colors: [
+                        Color.black.opacity(0.78),
+                        Color.black.opacity(0.30),
+                        Color.clear
+                    ],
+                    startPoint: .bottom,
+                    endPoint: .top
+                )
+                .frame(height: cardHeight * 0.55)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .allowsHitTesting(false)
+
+                // 3. Content overlay (bottom-left)
+                VStack(alignment: .leading, spacing: 8) {
+                    // College pill
+                    HStack(spacing: 4) {
+                        Image(systemName: "building.columns.fill")
+                            .font(.system(size: 8, weight: .black))
+                        Text(collegeLabel)
+                            .font(.system(size: 9, weight: .heavy))
+                            .tracking(0.8)
+                    }
+                    .foregroundStyle(Color.white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Color.thriveOrange))
+
+                    // Name
                     Text(friendship.friendName)
-                        .font(.system(size: 15, weight: .black))
-                        .foregroundStyle(.white)
+                        .font(.system(size: 16, weight: .black))
+                        .foregroundStyle(Color.white)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
-                        .shadow(color: .black.opacity(0.5), radius: 4, x: 0, y: 2)
+                        .shadow(color: Color.black.opacity(0.4), radius: 4, x: 0, y: 2)
                 }
-                
-                Spacer(minLength: 4)
-                
-                // Action buttons
-                VStack(spacing: 8) {
-                    Button {
-                        let generator = UIImpactFeedbackGenerator(style: .medium)
-                        generator.impactOccurred()
-                        onMessage()
-                    } label: {
-                        Image(systemName: "bubble.left.fill")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 34, height: 34)
-                            .background(Color.thriveOrange)
-                            .clipShape(Circle())
-                            .shadow(color: Color.thriveOrange.opacity(0.5), radius: 4, y: 2)
+                .padding(.horizontal, 14)
+                .padding(.bottom, 14)
+                .padding(.trailing, 56) // leave room for the floating message button
+
+                // 4. Floating message button (bottom-right)
+                VStack {
+                    Spacer()
+                    HStack {
+                        Spacer()
+                        Button {
+                            let generator = UIImpactFeedbackGenerator(style: .medium)
+                            generator.impactOccurred()
+                            onMessage()
+                        } label: {
+                            Image(systemName: "bubble.left.fill")
+                                .font(.system(size: 14, weight: .black))
+                                .foregroundStyle(Color.white)
+                                .frame(width: 38, height: 38)
+                                .background(
+                                    Circle().fill(
+                                        LinearGradient(
+                                            colors: [Color.thriveOrange, Color.thriveOrange.opacity(0.88)],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        )
+                                    )
+                                )
+                                .shadow(color: Color.thriveOrange.opacity(0.45), radius: 8, x: 0, y: 4)
+                        }
+                        .buttonStyle(ScaleButtonStyle())
                     }
-                    .buttonStyle(ScaleButtonStyle())
-                    
-                    Button {
-                        showRemoveConfirmation = true
-                    } label: {
-                        Image(systemName: "person.fill.xmark")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 34, height: 34)
-                            .background(Color.red.opacity(0.85))
-                            .clipShape(Circle())
-                            .shadow(color: Color.red.opacity(0.4), radius: 4, y: 2)
-                    }
-                    .buttonStyle(ScaleButtonStyle())
                 }
+                .padding(.bottom, 12)
+                .padding(.trailing, 12)
             }
-            .padding(12)
+            .frame(width: cardWidth, height: cardHeight)
         }
-        .frame(width: cardWidth, height: cardWidth * 1.4)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
-        .contentShape(Rectangle())
-        .alert("Remove Friend?", isPresented: $showRemoveConfirmation) {
+        .buttonStyle(.plain)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .shadow(color: Color.black.opacity(0.10), radius: 10, x: 0, y: 5)
+        .contextMenu {
+            Button {
+                onMessage()
+            } label: {
+                Label("Message", systemImage: "bubble.left.fill")
+            }
+            Button {
+                onProfile()
+            } label: {
+                Label("View profile", systemImage: "person.crop.circle")
+            }
+            Button(role: .destructive) {
+                showRemoveConfirmation = true
+            } label: {
+                Label("Remove friend", systemImage: "person.fill.xmark")
+            }
+        }
+        .confirmationDialog(
+            "Remove \(friendship.friendName)?",
+            isPresented: $showRemoveConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Remove friend", role: .destructive) { onRemove() }
             Button("Cancel", role: .cancel) { }
-            Button("Remove", role: .destructive) { onRemove() }
-        } message: {
-            Text("Are you sure you want to remove \(friendship.friendName) from your friends?")
+        }
+    }
+
+    private var placeholderImage: some View {
+        ZStack {
+            Rectangle()
+                .fill(
+                    LinearGradient(
+                        colors: [Color.thriveOrange.opacity(0.18), Color.thriveOrange.opacity(0.06)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+            Image(systemName: "person.fill")
+                .font(.system(size: 64, weight: .black))
+                .foregroundStyle(Color.thriveOrange.opacity(0.45))
         }
     }
 }

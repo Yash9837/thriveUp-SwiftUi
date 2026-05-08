@@ -342,3 +342,16 @@ struct UserModel: Codable, Identifiable, Equatable {
         )
     }
 }
+
+// MARK: - College-email gating helpers
+
+extension UserModel {
+    /// True if the user signed up with a college-recognised email.
+    /// Users without a college email can use the social / chat features
+    /// but are blocked from registering for events.
+    var hasCollegeEmail: Bool {
+        AppConstants.Validation.isCollegeEmail(email)
+            || AppConstants.Validation.isCollegeEmail(collegeEmail)
+    }
+}
+

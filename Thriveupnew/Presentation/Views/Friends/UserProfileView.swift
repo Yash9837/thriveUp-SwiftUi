@@ -23,6 +23,13 @@ struct UserProfileView: View {
     @State private var animateEntry = false
     @State private var flashColor: Color = .clear
 
+    // Moderation state (App Store guidelines 1.2 + 5.1.1)
+    @State private var showReportSheet = false
+    @State private var showBlockConfirmation = false
+    @State private var isBlocking = false
+    @State private var moderationMessage: String?
+    @State private var showModerationToast = false
+
     // Fixed hero height — evaluated once at view creation so the image
     // never re-measures or "zooms" during scroll bounce, sheet detent
     // changes, or other layout passes.
@@ -56,6 +63,65 @@ struct UserProfileView: View {
             await loadFriendshipStatus()
             withAnimation(.spring(response: 0.65, dampingFraction: 0.78).delay(0.05)) {
                 animateEntry = true
+            }
+        }
+        .sheet(isPresented: $showReportSheet) {
+            ReportContentSheet(
+                targetType: "user",
+                targetId: user.id,
+                targetOwnerId: nil,
+                targetDisplayName: user.name
+            ) { _ in }
+            .environmentObject(authViewModel)
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+        }
+        .alert("Block \(user.name)?", isPresented: $showBlockConfirmation) {
+            Button("Cancel", role: .cancel) { }
+            Button("Block", role: .destructive) {
+                performBlock()
+            }
+        } message: {
+            Text("They won't be able to message you or see your profile. You can unblock them later from settings.")
+        }
+        .overlay(alignment: .top) {
+            if showModerationToast, let msg = moderationMessage {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.system(size: 12, weight: .black))
+                    Text(msg)
+                        .font(.system(size: 13, weight: .heavy))
+                }
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(Capsule().fill(Color.black.opacity(0.85)))
+                .padding(.top, 60)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+    }
+
+    private func performBlock() {
+        guard let currentId = authViewModel.currentUser?.id, !isBlocking else { return }
+        isBlocking = true
+        let repo = FriendsRepository()
+        Task {
+            do {
+                try await repo.blockUser(currentUserId: currentId, userId: user.id)
+                await MainActor.run {
+                    isBlocking = false
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    moderationMessage = "User blocked"
+                    withAnimation { showModerationToast = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                        withAnimation { showModerationToast = false }
+                        dismiss()
+                    }
+                }
+            } catch {
+                await MainActor.run { isBlocking = false }
+                print("Block failed: \(error)")
             }
         }
     }
@@ -176,9 +242,28 @@ struct UserProfileView: View {
 
             Spacer()
 
-            // Share (right)
-            ShareLink(item: shareText) {
-                Image(systemName: "square.and.arrow.up")
+            // More menu (Share / Report / Block)
+            Menu {
+                ShareLink(item: shareText) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
+                Divider()
+                Button {
+                    let g = UIImpactFeedbackGenerator(style: .light)
+                    g.impactOccurred()
+                    showReportSheet = true
+                } label: {
+                    Label("Report \(user.name.split(separator: " ").first.map(String.init) ?? "user")", systemImage: "exclamationmark.bubble")
+                }
+                Button(role: .destructive) {
+                    let g = UIImpactFeedbackGenerator(style: .medium)
+                    g.impactOccurred()
+                    showBlockConfirmation = true
+                } label: {
+                    Label("Block", systemImage: "hand.raised")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
                     .font(.system(size: 14, weight: .black))
                     .foregroundStyle(Color.black)
                     .frame(width: 38, height: 38)

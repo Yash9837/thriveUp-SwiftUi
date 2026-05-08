@@ -9,6 +9,10 @@ import SwiftUI
 import FirebaseCore
 import Combine
 
+#if canImport(GoogleSignIn)
+import GoogleSignIn
+#endif
+
 @main
 struct ThriveUpApp: App {
     @StateObject private var appState = AppState.shared
@@ -38,6 +42,12 @@ struct ThriveUpApp: App {
                 .environmentObject(appState)
                 .environmentObject(authViewModel)
                 .preferredColorScheme(appState.colorScheme)
+                .onOpenURL { url in
+                    // Route OAuth redirects (e.g. Google Sign-In) back to the SDK
+                    #if canImport(GoogleSignIn)
+                    _ = GIDSignIn.sharedInstance.handle(url)
+                    #endif
+                }
         }
     }
     

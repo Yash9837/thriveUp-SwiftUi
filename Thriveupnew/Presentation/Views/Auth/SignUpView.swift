@@ -486,25 +486,34 @@ struct SignUpView: View {
     }
 
     private var emailValidationHint: some View {
-        HStack(spacing: 6) {
-            Image(systemName: isCollegeEmail(email) ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+        let isCollege = isCollegeEmail(email)
+        let isValidFormat = email.isValidEmail
+        let accent: Color = isCollege ? .green : (isValidFormat ? Color.thriveOrange : .red)
+        let icon: String = isCollege
+            ? "checkmark.seal.fill"
+            : (isValidFormat ? "info.circle.fill" : "exclamationmark.triangle.fill")
+        let label: String = {
+            if isCollege {
+                return collegeId.isEmpty ? "College email verified." : "Verified college: \(collegeId)"
+            } else if isValidFormat {
+                return "OK — but you'll need a college email to register for events."
+            } else {
+                return "Enter a valid email address."
+            }
+        }()
+
+        return HStack(spacing: 6) {
+            Image(systemName: icon)
                 .font(.system(size: 11, weight: .bold))
-            Text(
-                isCollegeEmail(email)
-                    ? (collegeId.isEmpty ? "Looks good." : "Valid college ID: \(collegeId)")
-                    : "Use a valid college email (.edu, .ac, etc.)"
-            )
-            .font(.system(size: 12, weight: .heavy))
-            .tracking(0.3)
+            Text(label)
+                .font(.system(size: 12, weight: .heavy))
+                .tracking(0.3)
+                .multilineTextAlignment(.leading)
         }
-        .foregroundStyle(isCollegeEmail(email) ? .green : .red)
+        .foregroundStyle(accent)
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(
-            Capsule().fill(
-                (isCollegeEmail(email) ? Color.green : Color.red).opacity(0.10)
-            )
-        )
+        .background(Capsule().fill(accent.opacity(0.10)))
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -920,9 +929,13 @@ struct SignUpView: View {
     // MARK: - Validation
 
     private var isStep1FormFilled: Bool {
+        // Relaxed: any well-formed email is accepted. College-email is no longer
+        // required at sign-up — instead it's checked when a user tries to
+        // register for an event (see EventDetailView). This lets non-college
+        // users sign up and use the social / chat features.
         !name.isEmpty
             && !email.isEmpty
-            && isCollegeEmail(email)
+            && email.isValidEmail
             && password.count >= 6
             && password == confirmPassword
             && agreedToTerms
@@ -943,9 +956,7 @@ struct SignUpView: View {
     }
 
     private func isCollegeEmail(_ email: String) -> Bool {
-        guard email.contains("@") else { return false }
-        let low = email.lowercased()
-        return low.contains(".edu") || low.contains(".ac") || low.contains("srm") || low.contains("vit")
+        AppConstants.Validation.isCollegeEmail(email)
     }
 }
 

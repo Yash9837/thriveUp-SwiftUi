@@ -11,6 +11,10 @@ import FirebaseAuth
 import FirebaseFirestore
 import UserNotifications
 
+#if canImport(GoogleSignIn)
+import GoogleSignIn
+#endif
+
 class AppDelegate: NSObject, UIApplicationDelegate {
     private var eventStatusListener: EventStatusListener?
     
@@ -32,6 +36,19 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     
     func applicationWillTerminate(_ application: UIApplication) {
         eventStatusListener?.stopListening()
+    }
+
+    // MARK: - URL routing (OAuth redirects, e.g. Google Sign-In)
+
+    func application(_ app: UIApplication,
+                     open url: URL,
+                     options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+        #if canImport(GoogleSignIn)
+        if GIDSignIn.sharedInstance.handle(url) {
+            return true
+        }
+        #endif
+        return false
     }
     
     // MARK: - Notification Setup

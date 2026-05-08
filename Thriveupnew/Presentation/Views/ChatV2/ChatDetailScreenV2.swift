@@ -17,6 +17,8 @@ struct ChatDetailScreenV2: View {
     @State private var showJumpToBottom = false
     @State private var isMediaMenuOpen = false
     @State private var showInfo = false
+    @State private var showReportSheet = false
+    @State private var showBlockConfirmation = false
     @State private var showCamera = false
     @State private var selectedItem: PhotosPickerItem?
     @State private var capturedImage: UIImage?
@@ -127,6 +129,31 @@ struct ChatDetailScreenV2: View {
         .toolbar(.hidden, for: .tabBar)
         .navigationDestination(isPresented: $showInfo) {
             infoDestination
+        }
+        .sheet(isPresented: $showReportSheet) {
+            ReportContentSheet(
+                targetType: "user",
+                targetId: otherUserId,
+                targetOwnerId: nil,
+                targetDisplayName: displayName
+            ) { _ in }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+        }
+        .alert("Block \(displayName)?", isPresented: $showBlockConfirmation) {
+            Button("Cancel", role: .cancel) { }
+            Button("Block", role: .destructive) {
+                Task {
+                    if let me = authViewModel.currentUser?.id {
+                        let repo = FriendsRepository()
+                        try? await repo.blockUser(currentUserId: me, userId: otherUserId)
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        await MainActor.run { dismiss() }
+                    }
+                }
+            }
+        } message: {
+            Text("They won't be able to message you. You can unblock from settings.")
         }
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker(selectedImage: $capturedImage)
@@ -274,6 +301,32 @@ struct ChatDetailScreenV2: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.plain)
+
+            // More menu — Report / Block / Info (App Store guideline 1.2)
+            Menu {
+                Button {
+                    showInfo = true
+                } label: {
+                    Label("Chat info", systemImage: "info.circle")
+                }
+                Divider()
+                Button {
+                    showReportSheet = true
+                } label: {
+                    Label("Report", systemImage: "exclamationmark.bubble")
+                }
+                Button(role: .destructive) {
+                    showBlockConfirmation = true
+                } label: {
+                    Label("Block user", systemImage: "hand.raised")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(ChatTheme.Color.textPrimary)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)

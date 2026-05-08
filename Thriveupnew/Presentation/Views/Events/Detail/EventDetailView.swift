@@ -35,6 +35,12 @@ struct EventDetailView: View {
     @State private var chatId: String?
     @State private var isCreatingChat = false
     @State private var showPosterFullscreen = false
+    @State private var showCollegeEmailGate = false
+
+    // True only if the signed-in user has a verified college email
+    private var canRegisterForEvents: Bool {
+        authViewModel.currentUser?.hasCollegeEmail == true
+    }
 
     // Fixed hero size — evaluated once at view creation so the image
     // never re-measures or "zooms" during scroll bounce or sheet detents.
@@ -599,10 +605,16 @@ struct EventDetailView: View {
         Button {
             let g = UIImpactFeedbackGenerator(style: .heavy)
             g.impactOccurred()
-            if !isCheckingRegistration && !isAlreadyRegistered {
-                showRegistration = true
-            } else if isAlreadyRegistered {
+            if isCheckingRegistration { return }
+            if isAlreadyRegistered {
                 showRegistrationDetails = true
+                return
+            }
+            // Gate: only college-email users can register for events
+            if canRegisterForEvents {
+                showRegistration = true
+            } else {
+                showCollegeEmailGate = true
             }
         } label: {
             ZStack {
@@ -610,12 +622,12 @@ struct EventDetailView: View {
                     ProgressView().progressViewStyle(.circular).tint(Color.white)
                 } else {
                     HStack(spacing: 10) {
-                        Image(systemName: isAlreadyRegistered ? "ticket.fill" : "sparkles")
+                        Image(systemName: actionIcon)
                             .font(.system(size: 14, weight: .black))
-                        Text(isAlreadyRegistered ? "View My Pass" : "Register Now")
+                        Text(actionTitle)
                             .font(.system(size: 17, weight: .bold))
                         Spacer(minLength: 0)
-                        Image(systemName: "arrow.right")
+                        Image(systemName: actionTrailingIcon)
                             .font(.system(size: 14, weight: .black))
                     }
                     .padding(.horizontal, 20)
@@ -627,16 +639,14 @@ struct EventDetailView: View {
             .background(
                 Capsule().fill(
                     LinearGradient(
-                        colors: isAlreadyRegistered
-                            ? [Color.green, Color.green.opacity(0.85)]
-                            : [Color.thriveOrange, Color.thriveOrange.opacity(0.88)],
+                        colors: actionGradientColors,
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                 )
             )
             .shadow(
-                color: (isAlreadyRegistered ? Color.green : Color.thriveOrange).opacity(0.40),
+                color: actionShadowColor.opacity(0.40),
                 radius: 16,
                 x: 0,
                 y: 8
@@ -644,6 +654,46 @@ struct EventDetailView: View {
         }
         .buttonStyle(EventPressableStyle())
         .disabled(isCheckingRegistration)
+        .alert("College email required", isPresented: $showCollegeEmailGate) {
+            Button("Got it", role: .cancel) { }
+        } message: {
+            Text("Event registration is reserved for verified college accounts. Sign in with your college email (.edu / .ac / .edu.in) to register.\n\nYou can still chat, post, and explore events without one.")
+        }
+    }
+
+    // MARK: - Action button computed style
+
+    private var actionIcon: String {
+        if isAlreadyRegistered { return "ticket.fill" }
+        if !canRegisterForEvents { return "lock.fill" }
+        return "sparkles"
+    }
+
+    private var actionTitle: String {
+        if isAlreadyRegistered { return "View My Pass" }
+        if !canRegisterForEvents { return "College email required" }
+        return "Register Now"
+    }
+
+    private var actionTrailingIcon: String {
+        if !canRegisterForEvents { return "info.circle.fill" }
+        return "arrow.right"
+    }
+
+    private var actionGradientColors: [Color] {
+        if isAlreadyRegistered {
+            return [Color.green, Color.green.opacity(0.85)]
+        }
+        if !canRegisterForEvents {
+            return [Color.black.opacity(0.65), Color.black.opacity(0.50)]
+        }
+        return [Color.thriveOrange, Color.thriveOrange.opacity(0.88)]
+    }
+
+    private var actionShadowColor: Color {
+        if isAlreadyRegistered { return Color.green }
+        if !canRegisterForEvents { return Color.black }
+        return Color.thriveOrange
     }
 
     // MARK: - Computed

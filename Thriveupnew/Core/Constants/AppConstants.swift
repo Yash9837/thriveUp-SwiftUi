@@ -58,6 +58,24 @@ enum AppConstants {
         static let emailRegex = "[A-Z0-9a-z._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,64}"
         static let phoneRegex = "^[0-9]{10}$"
         static let minPasswordLength = 6
+
+        /// Single source of truth for college-email recognition.
+        /// Users without a college email can sign up but cannot register for events.
+        /// Accepted patterns: ".edu" / ".ac" / ".edu.in" / ".ac.in" /
+        /// known-college substrings like "srm" or "vit".
+        static func isCollegeEmail(_ rawEmail: String?) -> Bool {
+            guard let raw = rawEmail else { return false }
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard trimmed.contains("@") else { return false }
+            let domain = trimmed.split(separator: "@").last.map(String.init) ?? ""
+            // Strict patterns first
+            if domain.contains(".edu") || domain.contains(".ac") {
+                return true
+            }
+            // Known college substrings (legacy compatibility)
+            let knownColleges = ["srmist", "srm", "vit", "manipal", "amity", "lpu", "bits"]
+            return knownColleges.contains { domain.contains($0) }
+        }
     }
     
     // MARK: - Category Data

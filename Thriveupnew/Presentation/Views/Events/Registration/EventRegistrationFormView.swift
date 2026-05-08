@@ -58,10 +58,16 @@ struct EventRegistrationFormView: View {
     private var isFormValid: Bool {
         !fullName.isEmpty &&
         !collegeEmailID.isEmpty && collegeEmailID.contains("@") &&
+        AppConstants.Validation.isCollegeEmail(collegeEmailID) &&
         !contactNumber.isEmpty &&
         !registrationNo.isEmpty &&
         !department.isEmpty &&
         !yearOfStudy.isEmpty
+    }
+
+    /// Defensive: never let a non-college account submit the form.
+    private var hasCollegeAccount: Bool {
+        authViewModel.currentUser?.hasCollegeEmail == true
     }
 
     var body: some View {

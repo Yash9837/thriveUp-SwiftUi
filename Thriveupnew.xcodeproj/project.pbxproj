@@ -14,15 +14,30 @@
 		B227A84D2EEAC83900F3E195 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = B227A84C2EEAC83900F3E195 /* FirebaseFirestore */; };
 		B227A84F2EEAC83900F3E195 /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = B227A84E2EEAC83900F3E195 /* FirebaseStorage */; };
 		B29808D02EF3F0E300AE4C75 /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = B29808CF2EF3F0E300AE4C75 /* FirebaseFunctions */; };
+		B2CDBF362FAD2A0E0049AD61 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = B2CDBF352FAD2A0E0049AD61 /* GoogleSignIn */; };
+		B2CDBF382FAD2A0E0049AD61 /* GoogleSignInSwift in Frameworks */ = {isa = PBXBuildFile; productRef = B2CDBF372FAD2A0E0049AD61 /* GoogleSignInSwift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		B227A7CB2EEAB0C600F3E195 /* Thriveupnew.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Thriveupnew.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		B2CDBF3A2FAD2AAC0049AD61 /* Exceptions for "Thriveupnew" folder in "Thriveupnew" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = B227A7CA2EEAB0C600F3E195 /* Thriveupnew */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		B227A7CD2EEAB0C600F3E195 /* Thriveupnew */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B2CDBF3A2FAD2AAC0049AD61 /* Exceptions for "Thriveupnew" folder in "Thriveupnew" target */,
+			);
 			path = Thriveupnew;
 			sourceTree = "<group>";
 		};
@@ -33,7 +48,9 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B2CDBF382FAD2A0E0049AD61 /* GoogleSignInSwift in Frameworks */,
 				B227A8452EEAC83900F3E195 /* FirebaseAILogic in Frameworks */,
+				B2CDBF362FAD2A0E0049AD61 /* GoogleSignIn in Frameworks */,
 				B29808D02EF3F0E300AE4C75 /* FirebaseFunctions in Frameworks */,
 				B227A8492EEAC83900F3E195 /* FirebaseCore in Frameworks */,
 				B227A84B2EEAC83900F3E195 /* FirebaseDatabase in Frameworks */,
@@ -97,6 +114,8 @@
 				B227A84C2EEAC83900F3E195 /* FirebaseFirestore */,
 				B227A84E2EEAC83900F3E195 /* FirebaseStorage */,
 				B29808CF2EF3F0E300AE4C75 /* FirebaseFunctions */,
+				B2CDBF352FAD2A0E0049AD61 /* GoogleSignIn */,
+				B2CDBF372FAD2A0E0049AD61 /* GoogleSignInSwift */,
 			);
 			productName = Thriveupnew;
 			productReference = B227A7CB2EEAB0C600F3E195 /* Thriveupnew.app */;
@@ -128,6 +147,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				B227A8432EEAC83900F3E195 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				B2CDBF342FAD2A0E0049AD61 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B227A7CC2EEAB0C600F3E195 /* Products */;
@@ -291,6 +311,9 @@
 				DEVELOPMENT_TEAM = YFY6QY43LP;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Thriveupnew/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "";
+				INFOPLIST_KEY_LSApplicationCategoryType = "";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Allow camera access to capture and send photos in chat.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Allow location access to share your current location in chat.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "We want to use your microphone so that we can enable real time voice based features";
@@ -330,6 +353,9 @@
 				DEVELOPMENT_TEAM = YFY6QY43LP;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Thriveupnew/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "";
+				INFOPLIST_KEY_LSApplicationCategoryType = "";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Allow camera access to capture and send photos in chat.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Allow location access to share your current location in chat.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "We want to use your microphone so that we can enable real time voice based features";
@@ -391,6 +417,14 @@
 				minimumVersion = 12.7.0;
 			};
 		};
+		B2CDBF342FAD2A0E0049AD61 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 9.1.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -428,6 +462,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = B227A8432EEAC83900F3E195 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseFunctions;
+		};
+		B2CDBF352FAD2A0E0049AD61 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B2CDBF342FAD2A0E0049AD61 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+		B2CDBF372FAD2A0E0049AD61 /* GoogleSignInSwift */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B2CDBF342FAD2A0E0049AD61 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignInSwift;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -31,6 +31,11 @@ struct LoginView: View {
     // MARK: - Animation
     @State private var animateEntry = false
 
+    // Apple Sign-In coordinator
+    @StateObject private var appleSignIn = AppleSignInCoordinator()
+    // Google Sign-In coordinator
+    @StateObject private var googleSignIn = GoogleSignInCoordinator()
+
     var body: some View {
         NavigationStack {
             GeometryReader { geo in
@@ -323,38 +328,32 @@ struct LoginView: View {
 
     private var socialRow: some View {
         HStack(spacing: 12) {
-            // Apple — native button clipped to capsule
-            ZStack {
-                socialPillBase
-
+            // Apple — regular Button driving a programmatic ASAuthorizationController
+            Button {
+                let g = UIImpactFeedbackGenerator(style: .light)
+                g.impactOccurred()
+                startAppleSignIn()
+            } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "applelogo")
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.black)
+                        .foregroundStyle(Color.black)
                     Text("Apple")
                         .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(.black)
+                        .foregroundStyle(Color.black)
                 }
-
-                // Native Apple Sign In overlay (invisible, captures taps)
-                SignInWithAppleButton(.signIn) { request in
-                    request.requestedScopes = [.fullName, .email]
-                } onCompletion: { _ in
-                    // Hook into AuthViewModel here when ready.
-                }
-                .signInWithAppleButtonStyle(.whiteOutline)
-                .blendMode(.destinationOver)
+                .frame(maxWidth: .infinity)
+                .frame(height: 50)
+                .background(socialPillBase)
                 .clipShape(Capsule())
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 50)
-            .clipShape(Capsule())
+            .buttonStyle(PressableButtonStyle())
 
             // Google
             Button {
                 let g = UIImpactFeedbackGenerator(style: .light)
                 g.impactOccurred()
-                // TODO: Wire to Google Sign-In via AuthViewModel
+                startGoogleSignIn()
             } label: {
                 HStack(spacing: 8) {
                     Image("google_icon")
@@ -402,6 +401,85 @@ struct LoginView: View {
     }
 
     // MARK: - Actions
+
+    private func startGoogleSignIn() {
+        Task {
+            do {
+                let tokens = try await googleSignIn.signIn()
+                let g = UIImpactFeedbackGenerator(style: .heavy)
+                g.impactOccurred()
+                try await authViewModel.signInWithGoogle(
+                    idToken: tokens.idToken,
+                    accessToken: tokens.accessToken,
+                    suggestedName: tokens.userName,
+                    suggestedEmail: tokens.userEmail,
+                    suggestedPhotoURL: tokens.photoURL
+                )
+            } catch let error as GoogleSignInError {
+                #if DEBUG
+                print("🔴 Google Sign-In error: \(error)")
+                #endif
+                authViewModel.errorMessage = error.localizedDescription
+                authViewModel.showError = true
+            } catch {
+                #if DEBUG
+                print("🔴 Google→Firebase error: \(error)")
+                #endif
+                let isAlreadySurfaced = authViewModel.showError
+                if !isAlreadySurfaced {
+                    let nsError = error as NSError
+                    // Common case: user dismissed the Google sheet → silent
+                    if nsError.domain == "com.google.GIDSignIn",
+                       nsError.code == -5 {  // GIDSignInErrorCode.canceled
+                        return
+                    }
+                    authViewModel.errorMessage = error.localizedDescription
+                    authViewModel.showError = true
+                }
+            }
+        }
+    }
+
+    private func startAppleSignIn() {
+        Task {
+            do {
+                let (credential, rawNonce) = try await appleSignIn.signIn()
+                let g = UIImpactFeedbackGenerator(style: .heavy)
+                g.impactOccurred()
+                try await authViewModel.signInWithApple(credential: credential, rawNonce: rawNonce)
+            } catch let error as ASAuthorizationError {
+                #if DEBUG
+                print("🔴 Apple Sign-In error: code=\(error.code.rawValue) (\(error.code)) description=\(error.localizedDescription)")
+                #endif
+                switch error.code {
+                case .canceled:
+                    // Silent on user cancel
+                    break
+                case .unknown:
+                    authViewModel.errorMessage = "Sign in with Apple isn't configured. Make sure the capability is enabled on the App ID in the developer portal and the provisioning profile is fresh."
+                    authViewModel.showError = true
+                case .notHandled:
+                    authViewModel.errorMessage = "Apple couldn't process the request. Sign in to iCloud in Settings and try again."
+                    authViewModel.showError = true
+                case .failed:
+                    authViewModel.errorMessage = "Apple Sign-In failed. Please try again."
+                    authViewModel.showError = true
+                default:
+                    authViewModel.errorMessage = error.localizedDescription
+                    authViewModel.showError = true
+                }
+            } catch {
+                #if DEBUG
+                print("🔴 Apple→Firebase error: \(error)")
+                #endif
+                let isAlreadySurfaced = authViewModel.showError
+                if !isAlreadySurfaced {
+                    authViewModel.errorMessage = error.localizedDescription
+                    authViewModel.showError = true
+                }
+            }
+        }
+    }
 
     private func performSignIn() {
         guard isFormValid else { return }

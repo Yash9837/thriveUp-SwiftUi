@@ -25,7 +25,15 @@ struct ProfileView: View {
     
     // Animation State
     @State private var animateEntry = false
-    
+
+    // Account-management state
+    @State private var showDeleteConfirmation = false
+    @State private var showDeleteFinalConfirm = false
+    @State private var isDeletingAccount = false
+    @State private var deleteErrorMessage: String?
+    @State private var showDeleteError = false
+    @State private var showPrivacyPolicy = false
+
     private var isOrganizer: Bool {
         authViewModel.currentUser?.isOrganizer == true
     }
@@ -486,22 +494,66 @@ struct ProfileView: View {
                         .opacity(animateEntry ? 1 : 0)
                     }
                     
-                    // Logout
-                    Button {
-                        Task {
-                            do {
-                                try await authViewModel.signOut()
-                            } catch {
-                                print("Error signing out: \(error)")
+                    // Account & legal footer
+                    VStack(spacing: 14) {
+                        // Privacy Policy
+                        Button {
+                            showPrivacyPolicy = true
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "lock.shield")
+                                    .font(.system(size: 11, weight: .bold))
+                                Text("Privacy Policy")
+                                    .font(.system(size: 13, weight: .semibold))
                             }
+                            .foregroundStyle(Color.black.opacity(0.55))
                         }
-                    } label: {
-                        Text("Log Out")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(.red)
-                            .padding(.bottom, 40)
+                        .buttonStyle(.plain)
+
+                        // Log Out
+                        Button {
+                            let g = UIImpactFeedbackGenerator(style: .light)
+                            g.impactOccurred()
+                            Task {
+                                do {
+                                    try await authViewModel.signOut()
+                                } catch {
+                                    print("Error signing out: \(error)")
+                                }
+                            }
+                        } label: {
+                            Text("Log Out")
+                                .font(.system(size: 14, weight: .heavy))
+                                .foregroundStyle(Color.thriveOrange)
+                                .padding(.horizontal, 24)
+                                .padding(.vertical, 11)
+                                .background(Capsule().fill(Color.thriveOrange.opacity(0.10)))
+                                .overlay(Capsule().stroke(Color.thriveOrange.opacity(0.30), lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+
+                        // Delete Account (destructive — required by App Store guideline 5.1.1(v))
+                        Button {
+                            let g = UIImpactFeedbackGenerator(style: .medium)
+                            g.impactOccurred()
+                            showDeleteConfirmation = true
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "trash")
+                                    .font(.system(size: 11, weight: .black))
+                                Text("Delete Account")
+                                    .font(.system(size: 13, weight: .heavy))
+                            }
+                            .foregroundStyle(Color.red.opacity(0.85))
+                            .padding(.top, 4)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isDeletingAccount)
+                        .opacity(isDeletingAccount ? 0.5 : 1)
                     }
-                    .padding(.top, 20)
+                    .padding(.top, 24)
+                    .padding(.bottom, 40)
+                    .frame(maxWidth: .infinity)
                 }
             }
         }
@@ -528,6 +580,68 @@ struct ProfileView: View {
         .sheet(isPresented: $showScanner) {
             if let event = selectedEventForScanner {
                 QRCodeScannerView(event: event)
+            }
+        }
+        .sheet(isPresented: $showPrivacyPolicy) {
+            PrivacyPolicyView()
+        }
+        // First confirmation
+        .alert("Delete Account?", isPresented: $showDeleteConfirmation) {
+            Button("Cancel", role: .cancel) { }
+            Button("Continue", role: .destructive) {
+                showDeleteFinalConfirm = true
+            }
+        } message: {
+            Text("This will permanently delete your profile, friends, registrations, posts and chats. This action cannot be undone.")
+        }
+        // Second confirmation (defense against accidental taps)
+        .alert("Are you absolutely sure?", isPresented: $showDeleteFinalConfirm) {
+            Button("Keep Account", role: .cancel) { }
+            Button("Delete Permanently", role: .destructive) {
+                performDeleteAccount()
+            }
+        } message: {
+            Text("Your account and all data will be deleted right now and cannot be recovered.")
+        }
+        // Error alert
+        .alert("Couldn't delete account", isPresented: $showDeleteError) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(deleteErrorMessage ?? "Please try again. If the problem persists, sign out and back in, then retry.")
+        }
+        // Loading overlay during delete
+        .overlay {
+            if isDeletingAccount {
+                ZStack {
+                    Color.black.opacity(0.5).ignoresSafeArea()
+                    VStack(spacing: 14) {
+                        ProgressView().tint(Color.thriveOrange).scaleEffect(1.3)
+                        Text("Deleting your account…")
+                            .font(.system(size: 13, weight: .heavy))
+                            .foregroundStyle(Color.white)
+                    }
+                    .padding(28)
+                    .background(
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .fill(Color.black.opacity(0.85))
+                    )
+                }
+            }
+        }
+    }
+
+    private func performDeleteAccount() {
+        isDeletingAccount = true
+        Task {
+            do {
+                try await authViewModel.deleteAccount()
+                // Auth state listener handles navigation back to login
+            } catch {
+                await MainActor.run {
+                    isDeletingAccount = false
+                    deleteErrorMessage = error.localizedDescription
+                    showDeleteError = true
+                }
             }
         }
     }

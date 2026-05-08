@@ -167,7 +167,34 @@ class FriendsRepository: ObservableObject {
             "blockedUsers": FieldValue.arrayRemove([userId])
         ])
     }
-    
+
+    // MARK: - Report (App Store guideline 1.2)
+
+    /// Report a user, message, story or post. Writes to /reports for moderation review.
+    /// `targetType` examples: "user", "message", "story", "post".
+    /// `targetId` is the Firestore doc ID of the offending object (or the userId for "user").
+    func reportContent(
+        reporterId: String,
+        targetType: String,
+        targetId: String,
+        targetOwnerId: String?,
+        reason: String,
+        details: String?
+    ) async throws {
+        var data: [String: Any] = [
+            "reporterId": reporterId,
+            "targetType": targetType,
+            "targetId": targetId,
+            "reason": reason,
+            "status": "pending",
+            "createdAt": Timestamp(date: Date())
+        ]
+        if let owner = targetOwnerId { data["targetOwnerId"] = owner }
+        if let details, !details.isEmpty { data["details"] = details }
+
+        try await db.collection("reports").addDocument(data: data)
+    }
+
     // MARK: - Fetch Operations
     
     /// Fetch all friends for a user

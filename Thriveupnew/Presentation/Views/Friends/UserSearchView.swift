@@ -806,6 +806,9 @@ struct StoryGroupDetailView: View {
     @State private var selectedEvent: EventModel?
     @State private var isPaused = false  // Pause when sheets are shown
     @State private var isHolding = false  // Pause when user holds screen
+    @State private var showReportSheet = false
+    @State private var showBlockConfirmation = false
+    @EnvironmentObject var authViewModel: AuthViewModel
     private let storyDuration: TimeInterval = 8.0
     private let timer = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
     
@@ -904,7 +907,27 @@ struct StoryGroupDetailView: View {
                         }
                         
                         Spacer()
-                        
+
+                        // More menu (Report / Block) — App Store guideline 1.2
+                        Menu {
+                            Button {
+                                showReportSheet = true
+                            } label: {
+                                Label("Report story", systemImage: "exclamationmark.bubble")
+                            }
+                            Button(role: .destructive) {
+                                showBlockConfirmation = true
+                            } label: {
+                                Label("Block \(group.userName)", systemImage: "hand.raised")
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundColor(.white)
+                                .padding(10)
+                                .background(Circle().fill(.black.opacity(0.3)))
+                        }
+
                         // Close Button
                         Button { dismiss() } label: {
                             Image(systemName: "xmark")
@@ -916,9 +939,9 @@ struct StoryGroupDetailView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 12)
-                    
+
                     Spacer()
-                    
+
                     // Event Tag Button (only if event exists)
                     if let eventName = currentStory?.eventName, !eventName.isEmpty,
                        let eventId = currentStory?.eventId, !eventId.isEmpty {
@@ -993,8 +1016,37 @@ struct StoryGroupDetailView: View {
                 EventDetailView(event: event)
             }
         }
+        .sheet(isPresented: $showReportSheet, onDismiss: { isPaused = false }) {
+            ReportContentSheet(
+                targetType: "story",
+                targetId: currentStory?.id ?? group.userId,
+                targetOwnerId: group.userId,
+                targetDisplayName: group.userName
+            ) { _ in }
+            .environmentObject(authViewModel)
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+        }
+        .onChange(of: showReportSheet) { _, newValue in
+            isPaused = newValue
+        }
+        .alert("Block \(group.userName)?", isPresented: $showBlockConfirmation) {
+            Button("Cancel", role: .cancel) { }
+            Button("Block", role: .destructive) {
+                Task {
+                    if let me = authViewModel.currentUser?.id {
+                        let repo = FriendsRepository()
+                        try? await repo.blockUser(currentUserId: me, userId: group.userId)
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                        await MainActor.run { dismiss() }
+                    }
+                }
+            }
+        } message: {
+            Text("They won't appear in your stories or feed. You can unblock them later from settings.")
+        }
     }
-    
+
     private func goToNextStory() {
         if currentIndex < group.stories.count - 1 {
             currentIndex += 1

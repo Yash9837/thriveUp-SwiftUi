@@ -200,22 +200,25 @@ class AuthViewModel: ObservableObject {
     }
     
     // MARK: - Apple Sign In
-    
+
+    /// Sign in with Apple using a raw nonce.
+    /// The nonce must match the one whose SHA256 hash was set on the
+    /// `ASAuthorizationAppleIDRequest.nonce` field — required by Firebase.
     @MainActor
-    func signInWithApple(credential: ASAuthorizationAppleIDCredential) async throws {
+    func signInWithApple(credential: ASAuthorizationAppleIDCredential, rawNonce: String) async throws {
         isLoading = true
         errorMessage = nil
-        
+
         do {
             guard let appleIDToken = credential.identityToken,
                   let idTokenString = String(data: appleIDToken, encoding: .utf8) else {
                 throw AuthError.invalidCredential
             }
-            
+
             let firebaseCredential = OAuthProvider.credential(
                 providerID: .apple,
                 idToken: idTokenString,
-                rawNonce: ""
+                rawNonce: rawNonce
             )
             
             let result = try await Auth.auth().signIn(with: firebaseCredential)
@@ -272,6 +275,72 @@ class AuthViewModel: ObservableObject {
         }
     }
     
+    // MARK: - Google Sign In
+
+    /// Sign in with Google using the ID and access tokens returned by the
+    /// GoogleSignIn iOS SDK. Wires the resulting user into Firebase Auth
+    /// and creates a Firestore profile if it's their first time.
+    @MainActor
+    func signInWithGoogle(
+        idToken: String,
+        accessToken: String,
+        suggestedName: String? = nil,
+        suggestedEmail: String? = nil,
+        suggestedPhotoURL: URL? = nil
+    ) async throws {
+        isLoading = true
+        errorMessage = nil
+
+        do {
+            let firebaseCredential = GoogleAuthProvider.credential(
+                withIDToken: idToken,
+                accessToken: accessToken
+            )
+            let result = try await Auth.auth().signIn(with: firebaseCredential)
+
+            if let existing = try await userRepository.fetchUser(userId: result.user.uid) {
+                currentUser = existing
+            } else {
+                let newUser = UserModel(
+                    id: result.user.uid,
+                    name: suggestedName ?? result.user.displayName ?? "ThriveUp User",
+                    email: suggestedEmail ?? result.user.email ?? "",
+                    profileImageURL: suggestedPhotoURL?.absoluteString,
+                    bio: nil,
+                    techStack: [],
+                    interests: [],
+                    userType: "user",
+                    role: "user",
+                    phoneNumber: nil,
+                    college: nil,
+                    yearOfStudy: nil,
+                    course: nil,
+                    department: nil,
+                    specialization: nil,
+                    githubUrl: nil,
+                    linkedinUrl: nil,
+                    poc: nil,
+                    description: nil,
+                    eventGroups: [],
+                    groups: [],
+                    lastActive: Date(),
+                    updatedAt: Date(),
+                    createdAt: Date()
+                )
+                try await userRepository.createUser(newUser)
+                currentUser = newUser
+            }
+
+            isAuthenticated = true
+            isLoading = false
+        } catch {
+            isLoading = false
+            errorMessage = error.localizedDescription
+            showError = true
+            throw error
+        }
+    }
+
     // MARK: - Password Reset
     
     @MainActor
